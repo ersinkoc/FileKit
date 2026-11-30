@@ -9,16 +9,12 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
       include: ['src/**/*.{ts,tsx}'],
-      exclude: [
-        'src/**/*.d.ts',
-        'src/**/index.ts',
-        'src/adapters/react/**/*', // React components need JSX testing library
-      ],
+      exclude: ['src/**/*.d.ts', 'src/**/index.ts', 'scripts/**'],
       thresholds: {
-        lines: 80,
-        branches: 75,
-        functions: 85,
-        statements: 80,
+        lines: 90,
+        branches: 85,
+        functions: 90,
+        statements: 90,
       },
     },
     setupFiles: ['./tests/setup.ts'],

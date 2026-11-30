@@ -36,7 +36,7 @@ describe('createDropZone', () => {
     it('should create hidden file input', () => {
       const dropZone = createDropZone(element, { endpoint: '/upload' })
 
-      const input = element.querySelector('input[type="file"]')
+      const input = element.querySelector<HTMLInputElement>('input[type="file"]')
       expect(input).not.toBeNull()
       expect(input?.style.display).toBe('none')
 
@@ -182,9 +182,11 @@ describe('createDropZone', () => {
         endpoint: '/upload',
       })
 
-      // Default is clickable=true
-      const config = dropZone.uploader.getConfig()
-      expect(config.clickable).not.toBe(false)
+      // Default is clickable=true: clicking the zone opens the file dialog
+      const clickSpy = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {})
+      element.click()
+      expect(clickSpy).toHaveBeenCalledTimes(1)
+      clickSpy.mockRestore()
 
       dropZone.destroy()
     })

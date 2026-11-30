@@ -10,9 +10,9 @@ Zero-dependency file upload toolkit with drag & drop, chunked transfers, progres
 
 - **Zero Dependencies** - No external runtime dependencies
 - **TypeScript First** - Written in strict TypeScript with complete type definitions
-- **Small Bundle** - Core < 4KB, with React < 6KB (minified + gzipped)
+- **Small Bundle** - `createUploader` ≈ 8 KB, React components + hooks ≈ 10.5 KB (minified + gzipped, tree-shaken)
 - **Drag & Drop** - Built-in drop zone with visual feedback
-- **Chunked Uploads** - Upload large files in chunks with parallel transfers
+- **Chunked Uploads** - Upload large files in chunks with parallel transfers, retries, pause/resume and resumable state
 - **Progress Tracking** - Real-time upload progress with speed and ETA
 - **Validation** - File size, type, and custom validators
 - **Image Preview** - Generate thumbnails and compress images
@@ -37,18 +37,25 @@ const uploader = createUploader({
   allowedTypes: ['image/*', 'application/pdf'],
 })
 
-uploader.on('progress', (file) => {
-  console.log(`${file.name}: ${file.progress}%`)
+uploader.on('progress', ({ file, percentage }) => {
+  console.log(`${file.name}: ${percentage}%`)
 })
 
 uploader.on('complete', (file) => {
   console.log(`Uploaded: ${file.name}`)
 })
 
+uploader.on('reject', (file, error) => {
+  console.warn(`Rejected ${file.name}: ${error.message}`)
+})
+
 // Add files and upload
 uploader.addFiles(files)
 uploader.uploadAll()
 ```
+
+`progress` reports 0–99% while bytes are in flight; a file reaches 100% only
+once the server has responded and it is `completed`.
 
 ### React
 
@@ -78,6 +85,11 @@ function FileUpload() {
   )
 }
 ```
+
+`<DropZone onDrop={...}>` hands the dropped/selected files to your callback (here the
+`useUploader` instance). Without `onDrop`, pass `endpoint` and the DropZone uploads
+with its own uploader. The React entry renders on the server (SSR) without touching
+`window`/`document`.
 
 ## Documentation
 
@@ -158,26 +170,47 @@ import {
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `endpoint` | `string \| function` | Required | Upload URL |
-| `maxFileSize` | `number` | `Infinity` | Max file size in bytes |
-| `allowedTypes` | `string[]` | `['*/*']` | Allowed MIME types |
-| `maxFiles` | `number` | `Infinity` | Max number of files |
-| `autoUpload` | `boolean` | `false` | Auto upload when files added |
-| `sequential` | `boolean` | `false` | Upload files one at a time |
-| `headers` | `object \| function` | `{}` | Custom request headers |
+| `endpoint` | `string \| (file) => string` | Required | Upload URL |
+| `method` | `'POST' \| 'PUT' \| 'PATCH'` | `'POST'` | HTTP method |
+| `fieldName` | `string` | `'file'` | Multipart field name for the file (or chunk) |
+| `headers` | `object \| (file) => object` | `{}` | Custom request headers |
 | `withCredentials` | `boolean` | `false` | Include cookies in requests |
-| `retries` | `number` | `0` | Number of retry attempts |
-| `chunked` | `ChunkedConfig` | - | Chunked upload configuration |
+| `timeout` | `number` | `0` | Request timeout in ms (0 = none) |
+| `maxFileSize` | `number` | none | Max file size in bytes |
+| `minFileSize` | `number` | none | Min file size in bytes |
+| `maxFiles` | `number` | none | Max number of files |
+| `allowedTypes` | `string[]` | all types | Accepted types (see below) |
+| `blockedTypes` | `string[]` | none | Rejected types (same syntax) |
+| `validators` | `Validator[]` | `[]` | Custom validators, run before upload |
+| `autoUpload` | `boolean` | `false` | Upload as soon as a file is added |
+| `sequential` | `boolean` | `false` | `uploadAll()` uploads one file at a time |
+| `chunked` | `boolean` | `false` | Enable chunked uploads (see below) |
+| `onReject` | `(file, error) => void` | - | A file was not added (validation, `maxFiles`, `onAdd`) |
+
+`allowedTypes` / `blockedTypes` follow the HTML `accept` attribute: MIME types
+(`application/pdf`), wildcards (`image/*`) and extensions (`.pdf`, `.tar.gz`, matched
+case-insensitively against the file name). When the browser reports no MIME type, it
+is derived from the extension. These checks are a convenience for users: file names
+and types are client-controlled, so always validate (and never use the client file
+name as a path) on the server.
+
+For a concurrency-limited queue with retries, use `createUploadQueue({ ..., concurrent: 3, retries: 3 })`.
 
 ### Chunked Upload Options
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `enabled` | `boolean` | `false` | Enable chunked uploads |
-| `chunkSize` | `number` | `5MB` | Size of each chunk |
-| `parallel` | `number` | `3` | Parallel chunk uploads |
-| `retries` | `number` | `3` | Retries per chunk |
-| `minSize` | `number` | `10MB` | Min file size for chunking |
+| `chunked` | `boolean` | `false` | Enable chunked uploads |
+| `chunkSize` | `number` | `1MB` | Size of each chunk in bytes |
+| `parallelChunks` | `number` | `1` | Max chunk requests in flight |
+| `retryChunks` | `number` | `3` | Retries per chunk (exponential backoff from 1s) |
+| `chunkEndpoint` | `string` | `endpoint` | URL for chunk requests |
+| `mergeEndpoint` | `string` | `endpoint` | URL for the final JSON merge request |
+
+Each chunk is a multipart request with the fields `file` (or `fieldName`), `chunkIndex`,
+`totalChunks`, `chunkOffset`, `fileId`, `fileName` and `fileSize`; see
+[docs/chunked-uploads.md](docs/chunked-uploads.md) for the wire format, pause/resume
+and `getState()` / `resumeFromState()`.
 
 ## Events
 
@@ -185,21 +218,35 @@ import {
 
 ```typescript
 uploader.on('add', (file) => {})
+uploader.on('reject', (file, error) => {}) // file was not added
+uploader.on('remove', (file) => {})
 uploader.on('start', (file) => {})
-uploader.on('progress', (file) => {})
-uploader.on('complete', (file) => {})
-uploader.on('error', (file, error) => {})
+uploader.on('progress', (progress) => {}) // { file, loaded, total, percentage, speed, remainingTime }
+uploader.on('chunkComplete', (file, chunkIndex, totalChunks) => {})
+uploader.on('complete', (file, response) => {})
+uploader.on('error', (file, error) => {}) // not emitted for cancel()
+uploader.on('pause', (file) => {})
+uploader.on('resume', (file) => {})
 uploader.on('cancel', (file) => {})
-uploader.on('allComplete', () => {})
+uploader.on('allComplete', (completedFiles) => {})
 ```
 
-### Drop Zone Events
+Non-chunked uploads are a single request: `pause()` aborts it and `resume()` starts it again.
+
+### Drop Zone Callbacks
 
 ```typescript
-dropzone.on('drop', (files) => {})
-dropzone.on('dragenter', () => {})
-dropzone.on('dragleave', () => {})
-dropzone.on('error', (error) => {})
+const dropZone = createDropZone(element, {
+  endpoint: '/api/upload',
+  multiple: true,
+  onDrop: (items, event) => {},
+  onDragEnter: (event) => {},
+  onDragOver: (event) => {},
+  onDragLeave: (event) => {},
+})
+
+dropZone.uploader.on('reject', (file, error) => {})
+dropZone.destroy() // removes listeners and the hidden input
 ```
 
 ## Browser Support
@@ -215,7 +262,7 @@ MIT License - see [LICENSE](LICENSE) for details.
 
 ## Contributing
 
-Contributions are welcome! Please read our contributing guidelines before submitting a pull request.
+Contributions are welcome! Please run `npm run check` before submitting a pull request.
 
 1. Fork the repository
 2. Create your feature branch (`git checkout -b feature/amazing-feature`)

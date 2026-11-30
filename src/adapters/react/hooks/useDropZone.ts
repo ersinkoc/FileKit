@@ -6,10 +6,31 @@ import {
   useState,
   type HTMLAttributes,
   type InputHTMLAttributes,
+  type DragEvent as ReactDragEvent,
+  type MouseEvent as ReactMouseEvent,
+  type ChangeEvent as ReactChangeEvent,
 } from 'react'
-import type { DropZoneConfig, FileItem, Uploader } from '../../../types'
+import type { DropZoneConfig, FileItem, Uploader, UploaderConfig } from '../../../types'
 import { createUploader } from '../../../core/uploader'
-import { matchesAnyMimePattern } from '../../../utils/mime'
+import { isDragAcceptable, limitFiles } from '../../../core/drop-zone'
+
+/**
+ * Options for useDropZone. `endpoint` is only required when the hook's own
+ * uploader is used; pass `onFilesSelected` to hand dropped/selected files to
+ * something else (e.g. a `useUploader` instance) instead.
+ */
+export type UseDropZoneConfig = Omit<DropZoneConfig, 'endpoint'> & {
+  endpoint?: UploaderConfig['endpoint']
+  /**
+   * Receives the dropped/selected files. When set, files are NOT added to the
+   * hook's internal uploader.
+   */
+  onFilesSelected?: (files: File[]) => void
+}
+
+const missingEndpoint = (): string => {
+  throw new Error('endpoint is required to upload files')
+}
 
 export interface UseDropZoneResult {
   // Props to spread
@@ -31,7 +52,7 @@ export interface UseDropZoneResult {
   uploader: Uploader
 }
 
-export function useDropZone(config: DropZoneConfig): UseDropZoneResult {
+export function useDropZone(config: UseDropZoneConfig): UseDropZoneResult {
   const [isDragActive, setIsDragActive] = useState(false)
   const [isDragAccept, setIsDragAccept] = useState(false)
   const [isDragReject, setIsDragReject] = useState(false)
@@ -39,9 +60,20 @@ export function useDropZone(config: DropZoneConfig): UseDropZoneResult {
 
   const inputRef = useRef<HTMLInputElement | null>(null)
   const dragCounter = useRef(0)
+  const configRef = useRef(config)
+  configRef.current = config
 
   // Create uploader
-  const uploader = useMemo(() => createUploader(config), [])
+  const uploader = useMemo(
+    () => createUploader({ ...config, endpoint: config.endpoint ?? missingEndpoint }),
+    []
+  )
+
+  // Keep the uploader in sync with the latest props (callbacks, limits, ...)
+  useEffect(() => {
+    const { onFilesSelected, ...rest } = config
+    uploader.setConfig({ ...rest, endpoint: config.endpoint ?? missingEndpoint })
+  })
 
   // Update files state
   const updateFiles = useCallback(() => {
@@ -66,34 +98,35 @@ export function useDropZone(config: DropZoneConfig): UseDropZoneResult {
 
   // Check if files are acceptable
   const checkAcceptable = useCallback(
-    (dataTransfer: DataTransfer): boolean => {
-      if (!config.allowedTypes || config.allowedTypes.length === 0) {
-        return true
-      }
-
-      const items = dataTransfer.items
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i]
-        if (item) {
-          const type = item.type || 'application/octet-stream'
-          if (!matchesAnyMimePattern(type, config.allowedTypes)) {
-            return false
-          }
-        }
-      }
-
-      return true
-    },
+    (dataTransfer: DataTransfer): boolean => isDragAcceptable(dataTransfer, config.allowedTypes),
     [config.allowedTypes]
+  )
+
+  // Hand files to onFilesSelected, or add them to the internal uploader
+  const acceptFiles = useCallback(
+    (fileList: FileList | File[]): FileItem[] => {
+      const selected = limitFiles(fileList, configRef.current.multiple)
+      if (selected.length === 0) return []
+      const external = configRef.current.onFilesSelected
+      if (external) {
+        external(selected)
+        return []
+      }
+      const items = uploader.addFiles(selected)
+      updateFiles()
+      return items
+    },
+    [uploader, updateFiles]
   )
 
   // Handle drag enter
   const handleDragEnter = useCallback(
-    (event: React.DragEvent) => {
+    (event: ReactDragEvent) => {
       event.preventDefault()
       event.stopPropagation()
 
       dragCounter.current++
+      if (dragCounter.current > 1) return // entering a child element
 
       if (event.dataTransfer) {
         const acceptable = checkAcceptable(event.dataTransfer)
@@ -109,7 +142,7 @@ export function useDropZone(config: DropZoneConfig): UseDropZoneResult {
 
   // Handle drag over
   const handleDragOver = useCallback(
-    (event: React.DragEvent) => {
+    (event: ReactDragEvent) => {
       event.preventDefault()
       event.stopPropagation()
 
@@ -124,11 +157,11 @@ export function useDropZone(config: DropZoneConfig): UseDropZoneResult {
 
   // Handle drag leave
   const handleDragLeave = useCallback(
-    (event: React.DragEvent) => {
+    (event: ReactDragEvent) => {
       event.preventDefault()
       event.stopPropagation()
 
-      dragCounter.current--
+      dragCounter.current = Math.max(0, dragCounter.current - 1)
 
       if (dragCounter.current === 0) {
         setIsDragActive(false)
@@ -143,7 +176,7 @@ export function useDropZone(config: DropZoneConfig): UseDropZoneResult {
 
   // Handle drop
   const handleDrop = useCallback(
-    (event: React.DragEvent) => {
+    (event: ReactDragEvent) => {
       event.preventDefault()
       event.stopPropagation()
 
@@ -156,18 +189,18 @@ export function useDropZone(config: DropZoneConfig): UseDropZoneResult {
 
       const droppedFiles = event.dataTransfer.files
       if (droppedFiles.length > 0) {
-        const items = uploader.addFiles(droppedFiles)
-        updateFiles()
+        const items = acceptFiles(droppedFiles)
         config.onDrop?.(items, event.nativeEvent)
       }
     },
-    [uploader, updateFiles, config]
+    [acceptFiles, config]
   )
 
   // Handle click
   const handleClick = useCallback(
-    (event: React.MouseEvent) => {
-      if (config.clickable === false) return
+    (event: ReactMouseEvent) => {
+      // Ignore the click that bubbles up from the hidden input itself
+      if (config.clickable === false || event.target === inputRef.current) return
       event.stopPropagation()
       inputRef.current?.click()
     },
@@ -176,16 +209,15 @@ export function useDropZone(config: DropZoneConfig): UseDropZoneResult {
 
   // Handle input change
   const handleInputChange = useCallback(
-    (event: React.ChangeEvent<HTMLInputElement>) => {
+    (event: ReactChangeEvent<HTMLInputElement>) => {
       const selectedFiles = event.target.files
       if (selectedFiles && selectedFiles.length > 0) {
-        uploader.addFiles(selectedFiles)
-        updateFiles()
+        acceptFiles(selectedFiles)
       }
       // Reset input
       event.target.value = ''
     },
-    [uploader, updateFiles]
+    [acceptFiles]
   )
 
   // Open file dialog

@@ -12,7 +12,6 @@ function createMockFileItem(name = 'test.txt', size = 1024): FileItem {
     name,
     size,
     type: 'text/plain',
-    extension: 'txt',
     status: 'pending',
     progress: 0,
     uploadedBytes: 0,
@@ -24,7 +23,7 @@ function createMockFileItem(name = 'test.txt', size = 1024): FileItem {
     chunks: undefined,
     currentChunk: undefined,
     totalChunks: undefined,
-    previewUrl: undefined,
+    addedAt: new Date(),
   }
 }
 
@@ -141,12 +140,13 @@ describe('uploadWithXHR', () => {
 
     const handle = uploadWithXHR(file, config, { onComplete, onProgress })
 
-    const xhr = mockXHRInstances[0]
+    const xhr = mockXHRInstances[0]!
     expect(xhr).toBeDefined()
 
     // Simulate progress
+    // Progress is reported in file bytes (file is 1024 bytes)
     xhr.simulateProgress(50, 100)
-    expect(onProgress).toHaveBeenCalledWith(50, 100)
+    expect(onProgress).toHaveBeenCalledWith(512, 1024)
 
     // Simulate completion
     xhr.simulateSuccess({ url: '/uploaded/file.txt' })
@@ -164,7 +164,7 @@ describe('uploadWithXHR', () => {
 
     const handle = uploadWithXHR(file, config, {})
 
-    const xhr = mockXHRInstances[0]
+    const xhr = mockXHRInstances[0]!
     expect(xhr.getUrl()).toBe('/upload/test-id')
 
     xhr.simulateSuccess({})
@@ -180,7 +180,7 @@ describe('uploadWithXHR', () => {
 
     const handle = uploadWithXHR(file, config, {})
 
-    const xhr = mockXHRInstances[0]
+    const xhr = mockXHRInstances[0]!
     const headers = xhr.getHeaders()
     expect(headers['X-Custom']).toBe('value')
     expect(headers['Authorization']).toBe('Bearer token')
@@ -198,7 +198,7 @@ describe('uploadWithXHR', () => {
 
     const handle = uploadWithXHR(file, config, {})
 
-    const xhr = mockXHRInstances[0]
+    const xhr = mockXHRInstances[0]!
     const headers = xhr.getHeaders()
     expect(headers['X-File-Id']).toBe('test-id')
 
@@ -215,7 +215,7 @@ describe('uploadWithXHR', () => {
 
     const handle = uploadWithXHR(file, config, {})
 
-    const xhr = mockXHRInstances[0]
+    const xhr = mockXHRInstances[0]!
     expect(xhr.withCredentials).toBe(true)
 
     xhr.simulateSuccess({})
@@ -231,7 +231,7 @@ describe('uploadWithXHR', () => {
 
     const handle = uploadWithXHR(file, config, {})
 
-    const xhr = mockXHRInstances[0]
+    const xhr = mockXHRInstances[0]!
     expect(xhr.timeout).toBe(30000)
 
     xhr.simulateSuccess({})
@@ -247,7 +247,7 @@ describe('uploadWithXHR', () => {
 
     const handle = uploadWithXHR(file, config, {})
 
-    const xhr = mockXHRInstances[0]
+    const xhr = mockXHRInstances[0]!
     expect(xhr.getMethod()).toBe('PUT')
 
     xhr.simulateSuccess({})
@@ -263,7 +263,7 @@ describe('uploadWithXHR', () => {
 
     const handle = uploadWithXHR(file, config, {})
 
-    const xhr = mockXHRInstances[0]
+    const xhr = mockXHRInstances[0]!
     expect(xhr.send).toHaveBeenCalled()
 
     xhr.simulateSuccess({})
@@ -277,7 +277,7 @@ describe('uploadWithXHR', () => {
 
     const handle = uploadWithXHR(file, config, { onError })
 
-    const xhr = mockXHRInstances[0]
+    const xhr = mockXHRInstances[0]!
     xhr.simulateServerError(500, { error: 'Server error' })
 
     await expect(handle.promise).rejects.toMatchObject({
@@ -293,7 +293,7 @@ describe('uploadWithXHR', () => {
 
     const handle = uploadWithXHR(file, config, { onError })
 
-    const xhr = mockXHRInstances[0]
+    const xhr = mockXHRInstances[0]!
     xhr.simulateError()
 
     await expect(handle.promise).rejects.toMatchObject({
@@ -309,7 +309,7 @@ describe('uploadWithXHR', () => {
 
     const handle = uploadWithXHR(file, config, { onError })
 
-    const xhr = mockXHRInstances[0]
+    const xhr = mockXHRInstances[0]!
     xhr.simulateTimeout()
 
     await expect(handle.promise).rejects.toMatchObject({
@@ -325,7 +325,7 @@ describe('uploadWithXHR', () => {
 
     const handle = uploadWithXHR(file, config, { onError })
 
-    const xhr = mockXHRInstances[0]
+    const xhr = mockXHRInstances[0]!
 
     handle.abort()
     xhr.simulateAbort()
@@ -333,7 +333,9 @@ describe('uploadWithXHR', () => {
     await expect(handle.promise).rejects.toMatchObject({
       code: 'CANCELLED',
     })
-    expect(onError).toHaveBeenCalled()
+    // Cancellation is not reported as an error
+    expect(onError).not.toHaveBeenCalled()
+    expect(xhr.abort).toHaveBeenCalled()
   })
 
   it('should apply transformRequest', async () => {
@@ -351,22 +353,29 @@ describe('uploadWithXHR', () => {
 
     expect(transformRequest).toHaveBeenCalled()
 
-    const xhr = mockXHRInstances[0]
+    const xhr = mockXHRInstances[0]!
     xhr.simulateSuccess({})
     await handle.promise
   })
 
-  it('should update file uploadedBytes and progress', async () => {
+  it('should scale multipart progress to file bytes', async () => {
     const file = createMockFileItem('test.txt', 1000)
     const config: UploaderConfig = { endpoint: '/upload' }
+    const onProgress = vi.fn()
 
-    const handle = uploadWithXHR(file, config, {})
+    const handle = uploadWithXHR(file, config, { onProgress })
 
-    const xhr = mockXHRInstances[0]
-    xhr.simulateProgress(500, 1000)
+    const xhr = mockXHRInstances[0]!
+    // The request body is larger than the file (multipart boundaries/headers)
+    xhr.simulateProgress(600, 1200)
+    xhr.simulateProgress(1200, 1200)
+    // total 0 must not produce NaN
+    xhr.simulateProgress(0, 0)
 
-    expect(file.uploadedBytes).toBe(500)
-    expect(file.progress).toBe(50)
+    expect(onProgress.mock.calls).toEqual([
+      [500, 1000],
+      [1000, 1000],
+    ])
 
     xhr.simulateSuccess({})
     await handle.promise
@@ -379,7 +388,7 @@ describe('uploadWithXHR', () => {
 
     const handle = uploadWithXHR(file, config, { onComplete })
 
-    const xhr = mockXHRInstances[0]
+    const xhr = mockXHRInstances[0]!
     xhr.responseText = 'plain text response'
     xhr.status = 200
     xhr.readyState = MockXHR.DONE
@@ -397,7 +406,7 @@ describe('uploadWithXHR', () => {
 
     const handle = uploadWithXHR(file, config, { onError })
 
-    const xhr = mockXHRInstances[0]
+    const xhr = mockXHRInstances[0]!
     xhr.responseText = 'Server Error'
     xhr.status = 500
     xhr.readyState = MockXHR.DONE
@@ -418,8 +427,9 @@ describe('uploadWithXHR', () => {
 
     // Abort first
     handle.abort()
+    await expect(handle.promise).rejects.toMatchObject({ code: 'CANCELLED' })
 
-    const xhr = mockXHRInstances[0]
+    const xhr = mockXHRInstances[0]!
 
     // These should be ignored after abort
     xhr.simulateProgress(100, 100)

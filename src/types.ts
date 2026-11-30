@@ -182,7 +182,14 @@ export interface UploaderConfig {
   maxFileSize?: number
   minFileSize?: number
   maxFiles?: number
+  /**
+   * Accepted types, with HTML `accept` attribute semantics: MIME types
+   * (`application/pdf`), wildcards (`image/*`) and file extensions (`.pdf`,
+   * matched case-insensitively against the end of the file name). Client-side
+   * checks are a convenience only: always validate uploads on the server.
+   */
   allowedTypes?: string[]
+  /** Rejected types (same pattern syntax as `allowedTypes`) */
   blockedTypes?: string[]
   validators?: Validator[]
 
@@ -197,6 +204,12 @@ export interface UploaderConfig {
   previewOptions?: PreviewOptions
 
   // Chunked upload
+  /**
+   * Upload files in chunks (one request per chunk, then a JSON merge request).
+   * Each chunk is sent as multipart form data with the fields
+   * `<fieldName>` (the chunk bytes), `chunkIndex`, `totalChunks`, `chunkOffset`,
+   * `fileId`, `fileName` and `fileSize`.
+   */
   chunked?: boolean
   chunkSize?: number
   parallelChunks?: number
@@ -218,6 +231,8 @@ export interface UploaderConfig {
   onProgress?: (progress: UploadProgress) => void
   onComplete?: (file: FileItem, response: unknown) => void
   onError?: (file: FileItem, error: UploadError) => void
+  /** Called when a file is rejected by `addFile`/`addFiles` (validation, `maxFiles`, `onAdd`) */
+  onReject?: (file: File, error: UploadError) => void
   onAllComplete?: (files: FileItem[]) => void
 }
 
@@ -282,6 +297,7 @@ export type UploaderEvent =
   | 'cancel'
   | 'allComplete'
   | 'chunkComplete'
+  | 'reject'
 
 export type UploaderEventMap = {
   add: [file: FileItem]
@@ -295,6 +311,7 @@ export type UploaderEventMap = {
   cancel: [file: FileItem]
   allComplete: [files: FileItem[]]
   chunkComplete: [file: FileItem, chunkIndex: number, totalChunks: number]
+  reject: [file: File, error: UploadError]
 }
 
 export type UploaderEventHandler<E extends UploaderEvent> = (
@@ -318,6 +335,10 @@ export interface DropZoneConfig extends UploaderConfig {
   // Drop zone specific
   multiple?: boolean
   clickable?: boolean
+  /**
+   * @deprecated Not implemented: directory traversal is not supported and this
+   * option is ignored. Dropped folders are skipped by the browser's `files` list.
+   */
   acceptDirectories?: boolean
 
   // Visual feedback
@@ -496,4 +517,6 @@ export interface RetryOptions {
   maxRetries: number
   delay: number
   shouldRetry?: (error: unknown, attempt: number) => boolean
+  /** Abort further attempts (and a pending backoff delay) when this signal aborts */
+  signal?: AbortSignal
 }

@@ -85,11 +85,12 @@ interface Uploader {
 | Event | Payload | Description |
 |-------|---------|-------------|
 | `add` | `FileItem` | File added |
+| `reject` | `File, UploadError` | File not added (validation, `maxFiles`, `onAdd`) |
 | `remove` | `FileItem` | File removed |
 | `start` | `FileItem` | Upload started |
 | `progress` | `UploadProgress` | Upload progress updated |
 | `complete` | `FileItem, response` | Upload completed |
-| `error` | `FileItem, UploadError` | Upload failed |
+| `error` | `FileItem, UploadError` | Upload failed (not emitted for `cancel()`) |
 | `cancel` | `FileItem` | Upload cancelled |
 | `pause` | `FileItem` | Upload paused |
 | `resume` | `FileItem` | Upload resumed |

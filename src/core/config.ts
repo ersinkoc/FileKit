@@ -64,18 +64,20 @@ export function mergeConfig<T extends UploaderConfig>(
 }
 
 /**
- * Validate configuration
+ * Validate configuration.
+ * Numeric options must be real numbers (NaN is rejected; `Infinity` is allowed
+ * for the upper limits `maxFileSize` and `maxFiles`).
  */
 export function validateConfig(config: UploaderConfig): void {
   if (!config.endpoint) {
     throw new Error('endpoint is required')
   }
 
-  if (config.maxFileSize !== undefined && config.maxFileSize <= 0) {
+  if (config.maxFileSize !== undefined && !(config.maxFileSize > 0)) {
     throw new Error('maxFileSize must be positive')
   }
 
-  if (config.minFileSize !== undefined && config.minFileSize < 0) {
+  if (config.minFileSize !== undefined && !(config.minFileSize >= 0)) {
     throw new Error('minFileSize cannot be negative')
   }
 
@@ -87,19 +89,29 @@ export function validateConfig(config: UploaderConfig): void {
     throw new Error('maxFileSize must be greater than or equal to minFileSize')
   }
 
-  if (config.maxFiles !== undefined && config.maxFiles <= 0) {
+  if (config.maxFiles !== undefined && !(config.maxFiles > 0)) {
     throw new Error('maxFiles must be positive')
   }
 
-  if (config.chunkSize !== undefined && config.chunkSize <= 0) {
+  if (
+    config.chunkSize !== undefined &&
+    (!(config.chunkSize >= 1) || !Number.isFinite(config.chunkSize))
+  ) {
     throw new Error('chunkSize must be positive')
   }
 
-  if (config.parallelChunks !== undefined && config.parallelChunks <= 0) {
+  if (
+    config.parallelChunks !== undefined &&
+    (!(config.parallelChunks >= 1) || !Number.isFinite(config.parallelChunks))
+  ) {
     throw new Error('parallelChunks must be positive')
   }
 
-  if (config.timeout !== undefined && config.timeout < 0) {
+  if (config.retryChunks !== undefined && !(config.retryChunks >= 0)) {
+    throw new Error('retryChunks cannot be negative')
+  }
+
+  if (config.timeout !== undefined && !(config.timeout >= 0)) {
     throw new Error('timeout cannot be negative')
   }
 }

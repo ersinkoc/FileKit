@@ -1,12 +1,15 @@
 {
   "name": "@oxog/filekit",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Zero-dependency file upload toolkit with drag & drop, chunked transfers, and progress tracking",
   "author": "Ersin KOC",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ersinkoc/filekit.git"
+    "url": "git+https://github.com/ersinkoc/FileKit.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ersinkoc/FileKit/issues"
   },
   "homepage": "https://filekit.oxog.dev",
   "keywords": [
@@ -44,7 +47,8 @@
         "types": "./dist/react.d.cts",
         "default": "./dist/react.cjs"
       }
-    }
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist"
@@ -53,12 +57,14 @@
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
-    "test": "vitest",
-    "test:run": "vitest run",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src --ext .ts,.tsx",
-    "typecheck": "tsc --noEmit",
-    "prepublishOnly": "npm run build && npm run test:run"
+    "test:package": "node scripts/check-package.mjs",
+    "lint": "eslint src tests --ext .ts,.tsx --max-warnings=0",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "check": "npm run lint && npm run typecheck && npm run test:coverage",
+    "prepublishOnly": "npm run check && npm run build && npm run test:package"
   },
   "devDependencies": {
     "@testing-library/react": "^14.1.2",

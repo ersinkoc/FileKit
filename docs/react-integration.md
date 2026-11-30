@@ -5,13 +5,13 @@ FileKit provides React-specific components and hooks for easy integration with R
 ## Installation
 
 ```bash
-npm install @anthropic/filekit
+npm install @oxog/filekit
 ```
 
 ## Quick Start
 
 ```tsx
-import { DropZone } from '@anthropic/filekit/react'
+import { DropZone } from '@oxog/filekit/react'
 
 function App() {
   return (
@@ -34,7 +34,7 @@ function App() {
 A ready-to-use drop zone component with full drag & drop support.
 
 ```tsx
-import { DropZone } from '@anthropic/filekit/react'
+import { DropZone } from '@oxog/filekit/react'
 
 <DropZone
   // Required
@@ -90,7 +90,7 @@ For more control over the UI, use render props:
       <button onClick={open}>Select Files</button>
 
       <p>
-        {progress.completed}/{progress.total} files uploaded
+        {progress.completedFiles}/{progress.totalFiles} files uploaded
         ({progress.percentage}%)
       </p>
 
@@ -113,7 +113,7 @@ For more control over the UI, use render props:
 For complete control, use the `useUploader` hook:
 
 ```tsx
-import { useUploader } from '@anthropic/filekit/react'
+import { useUploader } from '@oxog/filekit/react'
 
 function CustomUploader() {
   const {
@@ -186,7 +186,7 @@ function CustomUploader() {
 Low-level hook for building custom drop zones:
 
 ```tsx
-import { useDropZone } from '@anthropic/filekit/react'
+import { useDropZone } from '@oxog/filekit/react'
 
 function CustomDropZone() {
   const {
@@ -218,8 +218,8 @@ function CustomDropZone() {
 All components and hooks are fully typed:
 
 ```tsx
-import type { FileItem, UploadProgress, UploadError } from '@anthropic/filekit'
-import { useUploader } from '@anthropic/filekit/react'
+import type { FileItem, UploadProgress, UploadError } from '@oxog/filekit'
+import { useUploader } from '@oxog/filekit/react'
 
 function TypedExample() {
   const { files } = useUploader({
@@ -280,7 +280,7 @@ function TypedExample() {
 
 ```tsx
 import styled from 'styled-components'
-import { DropZone } from '@anthropic/filekit/react'
+import { DropZone } from '@oxog/filekit/react'
 
 const StyledDropZone = styled(DropZone)`
   border: 2px dashed ${props => props.theme.border};

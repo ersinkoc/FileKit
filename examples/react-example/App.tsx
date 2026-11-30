@@ -1,6 +1,6 @@
 import React from 'react'
-import { DropZone, useUploader, formatFileSize } from '@anthropic/filekit/react'
-import type { FileItem } from '@anthropic/filekit'
+import { DropZone, useUploader } from '@oxog/filekit/react'
+import { formatFileSize, type FileItem } from '@oxog/filekit'
 
 // Example 1: Using DropZone component with render props
 function DropZoneExample() {
@@ -40,7 +40,7 @@ function DropZoneExample() {
             {files.length > 0 && (
               <div style={{ marginTop: 20, textAlign: 'left' }}>
                 <p>
-                  Progress: {progress.percentage}% ({progress.completed}/{progress.total} files)
+                  Progress: {progress.percentage}% ({progress.completedFiles}/{progress.totalFiles} files)
                 </p>
                 <FileList files={files} />
               </div>

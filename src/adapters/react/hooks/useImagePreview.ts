@@ -28,6 +28,9 @@ export function useImagePreview(
     }
 
     if (!isImage(file)) {
+      setPreview(null)
+      setDimensions(null)
+      setIsLoading(false)
       setError(new Error('File is not an image'))
       return
     }

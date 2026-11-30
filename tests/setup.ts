@@ -66,16 +66,20 @@ class MockFileReader {
   }
 
   readAsText(blob: Blob, _encoding?: string): void {
-    setTimeout(async () => {
-      this.result = await blob.text()
-      this.onload?.({ target: this } as unknown as ProgressEvent<FileReader>)
+    setTimeout(() => {
+      void blob.text().then((text) => {
+        this.result = text
+        this.onload?.({ target: this } as unknown as ProgressEvent<FileReader>)
+      })
     }, 0)
   }
 
   readAsArrayBuffer(blob: Blob): void {
-    setTimeout(async () => {
-      this.result = await blob.arrayBuffer()
-      this.onload?.({ target: this } as unknown as ProgressEvent<FileReader>)
+    setTimeout(() => {
+      void blob.arrayBuffer().then((buffer) => {
+        this.result = buffer
+        this.onload?.({ target: this } as unknown as ProgressEvent<FileReader>)
+      })
     }, 0)
   }
 

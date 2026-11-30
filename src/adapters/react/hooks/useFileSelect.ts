@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export interface FileSelectOptions {
   multiple?: boolean
@@ -15,6 +15,16 @@ export interface UseFileSelectResult {
 export function useFileSelect(options: FileSelectOptions = {}): UseFileSelectResult {
   const [files, setFiles] = useState<File[]>([])
   const inputRef = useRef<HTMLInputElement | null>(null)
+  const optionsRef = useRef(options)
+  optionsRef.current = options
+
+  // Remove the hidden input on unmount
+  useEffect(() => {
+    return () => {
+      inputRef.current?.remove()
+      inputRef.current = null
+    }
+  }, [])
 
   // Create hidden input on demand
   const getInput = useCallback(() => {
@@ -30,6 +40,8 @@ export function useFileSelect(options: FileSelectOptions = {}): UseFileSelectRes
     input.multiple = options.multiple ?? false
     if (options.accept) {
       input.accept = options.accept
+    } else {
+      input.removeAttribute('accept')
     }
 
     return input
@@ -44,13 +56,13 @@ export function useFileSelect(options: FileSelectOptions = {}): UseFileSelectRes
       if (selectedFiles && selectedFiles.length > 0) {
         const filesArray = Array.from(selectedFiles)
         setFiles(filesArray)
-        options.onSelect?.(filesArray)
+        optionsRef.current.onSelect?.(filesArray)
       }
       input.value = ''
     }
 
     input.click()
-  }, [getInput, options])
+  }, [getInput])
 
   // Clear selected files
   const clear = useCallback(() => {

@@ -14,7 +14,7 @@ Chunked uploads split large files into smaller pieces and upload them in paralle
 ## Basic Configuration
 
 ```typescript
-import { createUploader } from '@anthropic/filekit'
+import { createUploader } from '@oxog/filekit'
 
 const uploader = createUploader({
   endpoint: '/api/upload/chunk',
@@ -30,55 +30,72 @@ const uploader = createUploader({
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `chunked` | `boolean` | `false` | Enable chunked uploads |
-| `chunkSize` | `number` | `5242880` | Size of each chunk in bytes (5MB) |
-| `parallelChunks` | `number` | `3` | Number of chunks to upload in parallel |
-| `retryChunks` | `number` | `3` | Number of retry attempts per failed chunk |
+| `chunkSize` | `number` | `1048576` | Size of each chunk in bytes (1MB) |
+| `parallelChunks` | `number` | `1` | Maximum number of chunk requests in flight |
+| `retryChunks` | `number` | `3` | Retries per failed chunk (exponential backoff: 1s, 2s, 4s, ...) |
+| `chunkEndpoint` | `string` | `endpoint` | URL for chunk requests |
+| `mergeEndpoint` | `string` | `endpoint` | URL for the final merge request |
+| `timeout` | `number` | `0` | Per-request timeout in ms (0 = none) |
+
+Chunks are sliced lazily from the `File` (`file.slice(start, end)`), so large
+files are never read into memory as a whole. A zero-byte file is sent as a
+single empty chunk.
 
 ## Server Requirements
 
-Your server needs to handle chunked uploads. Each chunk request includes:
+### Chunk requests
 
-### Request Headers
+Each chunk is sent as `multipart/form-data` (method from `method`, default `POST`)
+to `chunkEndpoint` (or `endpoint`) with these fields:
 
+| Field | Description |
+|-------|-------------|
+| `file` (or `fieldName`) | The chunk bytes |
+| `chunkIndex` | Zero-based chunk index |
+| `totalChunks` | Number of chunks |
+| `chunkOffset` | Byte offset of this chunk in the file |
+| `fileId` | Upload id (stable across `resumeFromState`) |
+| `fileName` | Client-provided file name — **never trust it**: sanitize it server-side |
+| `fileSize` | Total file size in bytes |
+
+Chunks may arrive in any order (and, after a network error, a chunk may be sent
+again); write each one at `chunkOffset`.
+
+### Merge request
+
+After every chunk succeeded, a JSON `POST` is sent to `mergeEndpoint` (or `endpoint`):
+
+```json
+{ "fileId": "...", "fileName": "...", "totalChunks": 3, "fileSize": 12345, "metadata": {} }
 ```
-Content-Range: bytes {start}-{end}/{total}
-X-Chunk-Index: {chunkIndex}
-X-Total-Chunks: {totalChunks}
-X-File-Id: {fileId}
-X-File-Name: {fileName}
-```
 
-### Example Server Handler (Express)
+Its response body (JSON, text, or empty) becomes `file.response`.
+
+### Example Server Handler (Express + multer)
 
 ```javascript
-const chunks = new Map()
+import multer from 'multer'
+import fs from 'node:fs'
+import path from 'node:path'
 
-app.post('/api/upload/chunk', (req, res) => {
-  const fileId = req.headers['x-file-id']
-  const chunkIndex = parseInt(req.headers['x-chunk-index'])
-  const totalChunks = parseInt(req.headers['x-total-chunks'])
-  const fileName = req.headers['x-file-name']
+const upload = multer({ storage: multer.memoryStorage() })
 
-  // Store chunk
-  if (!chunks.has(fileId)) {
-    chunks.set(fileId, { received: new Set(), data: [] })
-  }
+app.post('/api/upload/chunk', upload.single('file'), (req, res) => {
+  if (req.is('application/json')) return res.status(400).end()
+  const { fileId, chunkOffset } = req.body
+  // Never use the client file name for paths: derive the storage name yourself
+  const target = path.join('uploads', `${fileId.replace(/[^\w-]/g, '')}.part`)
+  const fd = fs.openSync(target, fs.existsSync(target) ? 'r+' : 'w')
+  fs.writeSync(fd, req.file.buffer, 0, req.file.size, Number(chunkOffset))
+  fs.closeSync(fd)
+  res.json({ ok: true })
+})
 
-  const fileChunks = chunks.get(fileId)
-  fileChunks.received.add(chunkIndex)
-  fileChunks.data[chunkIndex] = req.body
-
-  // Check if all chunks received
-  if (fileChunks.received.size === totalChunks) {
-    // Combine chunks and save file
-    const fileData = Buffer.concat(fileChunks.data)
-    fs.writeFileSync(`uploads/${fileName}`, fileData)
-    chunks.delete(fileId)
-
-    res.json({ success: true, message: 'Upload complete' })
-  } else {
-    res.json({ success: true, chunksReceived: fileChunks.received.size })
-  }
+app.post('/api/upload/merge', express.json(), (req, res) => {
+  const { fileId, fileSize } = req.body
+  const part = path.join('uploads', `${String(fileId).replace(/[^\w-]/g, '')}.part`)
+  if (fs.statSync(part).size !== fileSize) return res.status(409).json({ error: 'incomplete' })
+  res.json({ success: true })
 })
 ```
 
@@ -98,42 +115,46 @@ uploader.on('progress', (progress) => {
 
 ## Pause and Resume
 
-Chunked uploads support pause and resume functionality:
-
 ```typescript
-// Pause upload
+// Pause: in-flight chunks finish, no new chunks start
 uploader.pause(fileId)
 
-// Resume upload - continues from the last successful chunk
+// Resume: continues with the chunks that are not uploaded yet
 uploader.resume(fileId)
 ```
 
+`retry(fileId)` after a failed chunked upload also re-sends only the missing
+chunks. `cancel(fileId)` aborts in-flight requests; a later `retry` starts over.
+
 ## Saving and Restoring State
 
-For true resumability across sessions, you can save and restore upload state:
+For resumability across sessions, save the state and restore it on a new
+`FileItem` for the same file:
 
 ```typescript
 // Get current state
 const state = uploader.getState(fileId)
 
 // Save to localStorage
-localStorage.setItem(`upload-${fileId}`, JSON.stringify(state))
+localStorage.setItem(`upload-${file.name}`, JSON.stringify(state))
 
-// Later, restore state
-const savedState = JSON.parse(localStorage.getItem(`upload-${fileId}`))
-uploader.resumeFromState(fileId, savedState)
+// Later (e.g. after a reload), add the same file again and restore state
+const item = uploader.addFile(file)
+const savedState = JSON.parse(localStorage.getItem(`upload-${file.name}`))
+uploader.resumeFromState(item.id, savedState) // throws if it does not match the file
+await uploader.upload(item.id) // only the missing chunks are sent, with the saved fileId
 ```
 
 ### UploadState Structure
 
 ```typescript
 interface UploadState {
-  fileId: string
+  fileId: string          // server-side upload id, sent again as `fileId`
   fileName: string
   fileSize: number
-  chunkSize: number
-  uploadedChunks: number[]  // Indices of completed chunks
-  totalChunks: number
+  uploadedBytes: number
+  chunks: ChunkInfo[]     // { index, start, end, size, uploaded, retries }
+  metadata: Record<string, unknown>
 }
 ```
 
@@ -152,7 +173,7 @@ interface UploadState {
 ## Example: Full Implementation
 
 ```typescript
-import { createUploader, formatFileSize } from '@anthropic/filekit'
+import { createUploader, formatFileSize } from '@oxog/filekit'
 
 const uploader = createUploader({
   endpoint: '/api/upload/chunk',

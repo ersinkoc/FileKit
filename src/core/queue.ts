@@ -20,7 +20,8 @@ export function createUploadQueue(userConfig: QueueConfig): UploadQueue {
   const config = mergeConfig(userConfig, DEFAULT_QUEUE_CONFIG as QueueConfig)
 
   const emitter = new EventEmitter<QueueEventMap>()
-  const uploader = createUploader(config)
+  // The queue decides when files start uploading
+  const uploader = createUploader({ ...config, autoUpload: false })
 
   const pending: string[] = []
   const active = new Set<string>()
@@ -30,72 +31,118 @@ export function createUploadQueue(userConfig: QueueConfig): UploadQueue {
   let running = false
   let paused = false
 
-  const concurrent = config.concurrent ?? 3
+  const concurrent = Math.max(1, Math.floor(config.concurrent ?? 3) || 1)
   const retries = config.retries ?? 3
   const retryDelay = config.retryDelay ?? 1000
 
+  /** Error codes that a retry cannot fix */
+  const NON_RETRYABLE = new Set([
+    'FILE_TOO_LARGE',
+    'FILE_TOO_SMALL',
+    'INVALID_TYPE',
+    'INVALID_DIMENSIONS',
+    'VALIDATION_FAILED',
+    'MAX_FILES_EXCEEDED',
+    'CANCELLED',
+  ])
+
+  /** Aborts pending retry backoff timers on clear()/destroy() */
+  let retryController = new AbortController()
+
+  type Outcome = 'completed' | 'cancelled' | 'removed'
+
   /**
-   * Process the queue
+   * Upload a file once and wait until it settles (complete / error / cancel /
+   * remove). A paused file keeps its concurrency slot until it settles.
    */
-  async function processQueue(): Promise<void> {
-    while (running && !paused && pending.length > 0 && active.size < concurrent) {
-      const fileId = pending.shift()
-      if (!fileId) break
+  function uploadOnce(fileId: string): Promise<Outcome> {
+    return new Promise<Outcome>((resolve, reject) => {
+      const unsubscribers: Array<() => void> = []
+      const done = (fn: () => void) => {
+        unsubscribers.forEach((unsub) => unsub())
+        fn()
+      }
+      const mine = (file: FileItem) => file.id === fileId
+
+      unsubscribers.push(
+        uploader.on('complete', (file) => {
+          if (mine(file)) done(() => resolve('completed'))
+        }),
+        uploader.on('error', (file, error) => {
+          if (mine(file)) done(() => reject(error))
+        }),
+        uploader.on('cancel', (file) => {
+          if (mine(file)) done(() => resolve('cancelled'))
+        }),
+        uploader.on('remove', (file) => {
+          if (mine(file)) done(() => resolve('removed'))
+        })
+      )
 
       const file = uploader.getFile(fileId)
-      if (!file) continue
+      if (!file) {
+        done(() => resolve('removed'))
+        return
+      }
+      if (file.status === 'completed') {
+        done(() => resolve('completed'))
+        return
+      }
+
+      uploader.upload(fileId).catch((error: unknown) => {
+        done(() => reject(error))
+      })
+    })
+  }
+
+  /**
+   * Upload one file with retries, then record the outcome
+   */
+  async function runFile(fileId: string): Promise<void> {
+    const file = uploader.getFile(fileId)
+    if (!file) return
+
+    emitter.emit('fileStart', file)
+
+    try {
+      const outcome = await withRetry(() => uploadOnce(fileId), {
+        maxRetries: retries,
+        delay: retryDelay,
+        signal: retryController.signal,
+        shouldRetry: (error) => {
+          const code = (error as Partial<UploadError> | undefined)?.code
+          return !(code && NON_RETRYABLE.has(code))
+        },
+      })
+
+      const settledFile = uploader.getFile(fileId)
+      if (outcome === 'completed' && settledFile) {
+        completed.push(fileId)
+        emitter.emit('fileComplete', settledFile, settledFile.response)
+      }
+    } catch (error) {
+      const failedFile = uploader.getFile(fileId)
+      if (failedFile && failedFile.status === 'error') {
+        failed.push(fileId)
+        emitter.emit('fileError', failedFile, failedFile.error ?? (error as UploadError))
+      }
+    }
+  }
+
+  /**
+   * Start uploads until `concurrent` files are active
+   */
+  function processQueue(): void {
+    while (running && !paused && pending.length > 0 && active.size < concurrent) {
+      const fileId = pending.shift()
+      if (!fileId || !uploader.getFile(fileId)) continue
 
       active.add(fileId)
-      emitter.emit('fileStart', file)
-
-      // Upload with retry
-      try {
-        await withRetry(
-          async () => {
-            await uploader.upload(fileId)
-
-            const updatedFile = uploader.getFile(fileId)
-            if (updatedFile?.status === 'error') {
-              throw updatedFile.error ?? new Error('Upload failed')
-            }
-          },
-          {
-            maxRetries: retries,
-            delay: retryDelay,
-            shouldRetry: (error, attempt) => {
-              // Don't retry on validation errors
-              if (error instanceof Error) {
-                const code = (error as UploadError).code
-                if (
-                  code === 'FILE_TOO_LARGE' ||
-                  code === 'FILE_TOO_SMALL' ||
-                  code === 'INVALID_TYPE' ||
-                  code === 'INVALID_DIMENSIONS' ||
-                  code === 'VALIDATION_FAILED'
-                ) {
-                  return false
-                }
-              }
-              return attempt < retries
-            },
-          }
-        )
-
-        const completedFile = uploader.getFile(fileId)
-        if (completedFile) {
-          completed.push(fileId)
-          emitter.emit('fileComplete', completedFile, completedFile.response)
-        }
-      } catch (error) {
-        const failedFile = uploader.getFile(fileId)
-        if (failedFile) {
-          failed.push(fileId)
-          emitter.emit('fileError', failedFile, failedFile.error ?? (error as UploadError))
-        }
-      } finally {
-        active.delete(fileId)
+      void runFile(fileId).finally(() => {
+        if (!active.delete(fileId)) return // cleared meanwhile
         emitter.emit('progress', getProgress())
-      }
+        processQueue()
+      })
     }
 
     // Check if complete
@@ -106,11 +153,6 @@ export function createUploadQueue(userConfig: QueueConfig): UploadQueue {
         .filter((f) => f.status === 'completed' || f.status === 'error')
       emitter.emit('complete', allFiles)
     }
-
-    // Process more if slots available
-    if (running && !paused && pending.length > 0 && active.size < concurrent) {
-      void processQueue()
-    }
   }
 
   /**
@@ -120,8 +162,9 @@ export function createUploadQueue(userConfig: QueueConfig): UploadQueue {
     const item = uploader.addFile(file)
     pending.push(item.id)
 
-    if (config.autoStart && !running) {
-      start()
+    if (config.autoStart) {
+      if (running) processQueue()
+      else start()
     }
 
     return item
@@ -137,8 +180,9 @@ export function createUploadQueue(userConfig: QueueConfig): UploadQueue {
       pending.push(item.id)
     }
 
-    if (config.autoStart && !running && items.length > 0) {
-      start()
+    if (config.autoStart && items.length > 0) {
+      if (running) processQueue()
+      else start()
     }
 
     return items
@@ -153,7 +197,7 @@ export function createUploadQueue(userConfig: QueueConfig): UploadQueue {
     running = true
     paused = false
     emitter.emit('start')
-    void processQueue()
+    processQueue()
   }
 
   /**
@@ -186,20 +230,23 @@ export function createUploadQueue(userConfig: QueueConfig): UploadQueue {
     }
 
     emitter.emit('resume')
-    void processQueue()
+    processQueue()
   }
 
   /**
    * Clear the queue
    */
   function clear(): void {
-    // Cancel active uploads
-    for (const fileId of active) {
+    // Stop pending retries and cancel active uploads
+    retryController.abort()
+    retryController = new AbortController()
+    const activeIds = Array.from(active)
+    active.clear()
+    pending.length = 0
+    for (const fileId of activeIds) {
       uploader.cancel(fileId)
     }
 
-    pending.length = 0
-    active.clear()
     completed.length = 0
     failed.length = 0
     running = false

@@ -12,11 +12,12 @@ export class EventEmitter<TEvents extends Record<string, unknown[]>> {
     event: K,
     handler: (...args: TEvents[K]) => void
   ): () => void {
-    if (!this.listeners.has(event)) {
-      this.listeners.set(event, new Set())
+    let handlers = this.listeners.get(event)
+    if (!handlers) {
+      handlers = new Set()
+      this.listeners.set(event, handlers)
     }
 
-    const handlers = this.listeners.get(event)!
     handlers.add(handler as (...args: unknown[]) => void)
 
     return () => {

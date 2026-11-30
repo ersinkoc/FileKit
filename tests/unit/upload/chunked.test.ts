@@ -15,7 +15,6 @@ function createMockFileItem(
     name,
     size,
     type: 'text/plain',
-    extension: 'txt',
     status: 'pending',
     progress: 0,
     uploadedBytes: 0,
@@ -27,7 +26,7 @@ function createMockFileItem(
     chunks: undefined,
     currentChunk: undefined,
     totalChunks: undefined,
-    previewUrl: undefined,
+    addedAt: new Date(),
   }
 }
 
@@ -99,14 +98,13 @@ describe('createChunks', () => {
 })
 
 describe('uploadChunked', () => {
-  let mockFetch: ReturnType<typeof vi.fn>
+  let mockFetch: ReturnType<typeof vi.fn<unknown[], Promise<Response>>>
 
   beforeEach(() => {
-    mockFetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: () => Promise.resolve({ success: true }),
-    })
-    globalThis.fetch = mockFetch
+    mockFetch = vi.fn(() =>
+      Promise.resolve(new Response(JSON.stringify({ success: true }), { status: 200 }))
+    )
+    globalThis.fetch = mockFetch as unknown as typeof fetch
   })
 
   afterEach(() => {
@@ -152,7 +150,7 @@ describe('uploadChunked', () => {
 
     expect(file.chunks).toBeUndefined()
 
-    const handle = uploadChunked(file, config, {})
+    uploadChunked(file, config, {})
 
     // Wait for initialization
     await new Promise((r) => setTimeout(r, 0))
@@ -193,8 +191,9 @@ describe('uploadChunked', () => {
 
     handle.abort()
 
-    await expect(handle.promise).rejects.toThrow()
-    expect(onError).toHaveBeenCalled()
+    await expect(handle.promise).rejects.toMatchObject({ code: 'CANCELLED' })
+    // Cancellation is not an error
+    expect(onError).not.toHaveBeenCalled()
   })
 
   it('should support pause and resume', async () => {
@@ -293,7 +292,7 @@ describe('uploadChunked', () => {
 
     // Check merge request body (look for a call with JSON body that has metadata)
     const mergeCall = mockFetch.mock.calls.find((call) => {
-      const body = call[1]?.body
+      const body = (call[1] as RequestInit | undefined)?.body
       if (typeof body === 'string') {
         try {
           const parsed = JSON.parse(body)
@@ -305,10 +304,9 @@ describe('uploadChunked', () => {
       return false
     })
 
-    if (mergeCall) {
-      const body = JSON.parse(mergeCall[1]?.body as string)
-      expect(body.metadata).toEqual({ category: 'documents' })
-    }
+    expect(mergeCall).toBeDefined()
+    const body = JSON.parse((mergeCall?.[1] as RequestInit).body as string)
+    expect(body.metadata).toEqual({ category: 'documents' })
   })
 
   it('should handle dynamic endpoint', async () => {

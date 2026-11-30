@@ -34,6 +34,8 @@ export {
   getMimeType,
   getExtensionFromMime,
   matchesMimePattern,
+  matchesFileType,
+  matchesAnyFileType,
 } from './utils/mime'
 export {
   readAsDataURL,

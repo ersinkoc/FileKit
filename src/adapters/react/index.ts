@@ -10,6 +10,7 @@ export {
   useImagePreview,
   type UseUploaderResult,
   type UseDropZoneResult,
+  type UseDropZoneConfig,
   type UseFileSelectResult,
   type FileSelectOptions,
   type UseImagePreviewResult,

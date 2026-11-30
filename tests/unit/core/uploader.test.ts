@@ -569,7 +569,9 @@ describe('createUploader', () => {
       // Cancel all
       uploader.cancel()
 
-      expect(cancelHandler).toHaveBeenCalled()
+      expect(cancelHandler).toHaveBeenCalledTimes(2)
+      expect(item1.status).toBe('cancelled')
+      expect(item2.status).toBe('cancelled')
     })
   })
 
@@ -699,7 +701,7 @@ describe('createUploader', () => {
       expect(state?.fileSize).toBe(1024)
     })
 
-    it('should resume from saved state', async () => {
+    it('should resume from saved state', () => {
       const uploader = createUploader({
         endpoint: '/api/upload',
         chunked: true,
@@ -707,24 +709,28 @@ describe('createUploader', () => {
       })
       const item = uploader.addFile(createMockFile('file.txt', 'text/plain', 1024))
 
-      // Start upload to initialize chunks
-      void uploader.upload(item.id)
-      await new Promise((r) => setTimeout(r, 5))
+      const chunks = [0, 1, 2, 3].map((index) => ({
+        index,
+        start: index * 256,
+        end: index * 256 + 256,
+        size: 256,
+        uploaded: index === 0,
+        retries: 0,
+      }))
 
-      // Get state
-      const state = uploader.getState(item.id)
-      if (state) {
-        // Modify state to simulate partial upload
-        state.chunks[0].uploaded = true
-        state.uploadedBytes = 256
-        state.metadata['test'] = 'value'
+      uploader.resumeFromState(item.id, {
+        fileId: 'previous-session-id',
+        fileName: 'file.txt',
+        fileSize: 1024,
+        uploadedBytes: 256,
+        chunks,
+        metadata: { test: 'value' },
+      })
 
-        // Resume from state
-        uploader.resumeFromState(item.id, state)
-
-        expect(item.uploadedBytes).toBe(256)
-        expect(item.metadata['test']).toBe('value')
-      }
+      expect(item.uploadedBytes).toBe(256)
+      expect(item.progress).toBe(25)
+      expect(item.metadata['test']).toBe('value')
+      expect(uploader.getState(item.id)?.fileId).toBe('previous-session-id')
     })
 
     it('should throw when resuming non-existent file', () => {

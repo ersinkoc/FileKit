@@ -276,7 +276,7 @@ describe('Uploader Integration', () => {
       globalThis.XMLHttpRequest = CaptureXHR as typeof XMLHttpRequest
 
       const uploader = createUploader({
-        endpoint: (file) => `/api/upload/${file.metadata['category'] ?? 'default'}`,
+        endpoint: (file) => `/api/upload/${String(file.metadata['category'] ?? 'default')}`,
       })
 
       const item = uploader.addFile(createMockFile('test.txt', 'text/plain'))

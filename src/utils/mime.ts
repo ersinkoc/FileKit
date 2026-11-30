@@ -150,3 +150,59 @@ export function matchesMimePattern(type: string, pattern: string): boolean {
 export function matchesAnyMimePattern(type: string, patterns: string[]): boolean {
   return patterns.some((pattern) => matchesMimePattern(type, pattern))
 }
+
+/**
+ * Normalize a MIME type: lower-case, without parameters (`; charset=...`).
+ */
+function normalizeMime(type: string): string {
+  return (type.split(';')[0] ?? '').trim().toLowerCase()
+}
+
+/**
+ * Check whether a file matches a single accept pattern, following the
+ * semantics of the HTML `accept` attribute:
+ *
+ * - `.pdf`, `.tar.gz` – matched case-insensitively against the end of the
+ *   file name (multi-dot extensions are supported)
+ * - `image/*` – matched against the MIME type category
+ * - `application/pdf` – exact MIME type match (parameters ignored)
+ * - `*` / `*\/*` – matches everything
+ *
+ * When the browser reports no MIME type (common for drag & drop on some
+ * platforms), the type is guessed from the file extension.
+ */
+export function matchesFileType(
+  file: { name: string; type: string },
+  pattern: string
+): boolean {
+  const normalizedPattern = pattern.trim().toLowerCase()
+  if (!normalizedPattern) {
+    return false
+  }
+
+  if (normalizedPattern.startsWith('.')) {
+    const name = file.name.toLowerCase()
+    return name.length > normalizedPattern.length && name.endsWith(normalizedPattern)
+  }
+
+  let type = normalizeMime(file.type)
+  if (!type) {
+    const dot = file.name.lastIndexOf('.')
+    type = dot > 0 ? getMimeType(file.name.slice(dot + 1)) : 'application/octet-stream'
+  }
+
+  return matchesMimePattern(type, normalizedPattern)
+}
+
+/**
+ * Check whether a file matches any of the accept patterns.
+ * Patterns may be given as an array or as an `accept` attribute string
+ * (`"image/*, .pdf"`).
+ */
+export function matchesAnyFileType(
+  file: { name: string; type: string },
+  patterns: string[] | string
+): boolean {
+  const list = typeof patterns === 'string' ? patterns.split(',') : patterns
+  return list.some((pattern) => matchesFileType(file, pattern))
+}

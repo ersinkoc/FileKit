@@ -60,7 +60,7 @@ const uploader = createUploader({
 Create custom validators for any validation logic:
 
 ```typescript
-import { createUploader, createValidator } from '@anthropic/filekit'
+import { createUploader, createValidator } from '@oxog/filekit'
 
 // Simple validator
 const noSpecialChars = createValidator(
@@ -162,7 +162,7 @@ const dropZone = createDropZone(element, {
 ## React Validation
 
 ```tsx
-import { DropZone } from '@anthropic/filekit/react'
+import { DropZone } from '@oxog/filekit/react'
 
 function ValidatedUpload() {
   return (

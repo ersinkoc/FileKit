@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import type { FileItem, OverallProgress, UploaderConfig } from '../../../types'
 import { useDropZone } from '../hooks/useDropZone'
 
@@ -12,7 +12,12 @@ export interface DropZoneRenderProps {
 }
 
 // Configuration props that are passed to the uploader
-export interface DropZoneConfigProps extends UploaderConfig {
+export interface DropZoneConfigProps extends Omit<UploaderConfig, 'endpoint'> {
+  /**
+   * Upload endpoint of the DropZone's own uploader. Not needed when `onDrop`
+   * is used to hand the files to another uploader.
+   */
+  endpoint?: UploaderConfig['endpoint']
   multiple?: boolean
   clickable?: boolean
 }
@@ -22,7 +27,14 @@ export interface DropZoneProps extends DropZoneConfigProps {
 
   // Container props
   className?: string
-  style?: React.CSSProperties
+  style?: CSSProperties
+
+  /**
+   * Receives the dropped/selected files. When set, the files are passed to
+   * this callback only (e.g. `onDrop={addFiles}` from `useUploader`) and are
+   * not added to the DropZone's own uploader.
+   */
+  onDrop?: (files: File[]) => void
 
   // Callbacks
   onFilesAdded?: (files: FileItem[]) => void
@@ -45,6 +57,7 @@ export function DropZone({
   activeClassName,
   acceptClassName,
   rejectClassName,
+  onDrop,
   onFilesAdded,
   onUploadStart,
   onUploadProgress,
@@ -68,6 +81,7 @@ export function DropZone({
     ...uploaderConfig,
     multiple,
     clickable,
+    onFilesSelected: onDrop,
     // Map component callbacks to uploader config callbacks
     onAdd: onFilesAdded ? (file) => onFilesAdded([file]) : undefined,
     onProgress: onUploadProgress
@@ -78,10 +92,12 @@ export function DropZone({
     onAllComplete,
   })
 
-  // Call onUploadStart when upload starts (we need to subscribe to the uploader)
-  if (onUploadStart) {
-    uploader.on('start', onUploadStart)
-  }
+  // Subscribe once to 'start'; always call the latest onUploadStart prop
+  const onUploadStartRef = useRef(onUploadStart)
+  onUploadStartRef.current = onUploadStart
+  useEffect(() => {
+    return uploader.on('start', (file) => onUploadStartRef.current?.(file))
+  }, [uploader])
 
   // Build class names
   const classNames = [

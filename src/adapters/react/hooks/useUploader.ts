@@ -45,7 +45,7 @@ export function useUploader(config: UploaderConfig): UseUploaderResult {
   const [files, setFiles] = useState<FileItem[]>([])
   const [isUploading, setIsUploading] = useState(false)
   const [isPaused, setIsPaused] = useState(false)
-  const [progress, setProgress] = useState<OverallProgress>({
+  const [progress, setProgress] = useState<OverallProgress>(() => ({
     totalFiles: 0,
     completedFiles: 0,
     failedFiles: 0,
@@ -54,10 +54,15 @@ export function useUploader(config: UploaderConfig): UseUploaderResult {
     percentage: 0,
     speed: 0,
     remainingTime: 0,
-  })
+  }))
 
   // Create uploader instance
   const uploader = useMemo(() => createUploader(config), [])
+
+  // Keep the uploader in sync with the latest props (callbacks, limits, ...)
+  useEffect(() => {
+    uploader.setConfig(config)
+  })
 
   // Update state from uploader
   const updateState = useCallback(() => {
@@ -80,6 +85,7 @@ export function useUploader(config: UploaderConfig): UseUploaderResult {
       uploader.on('resume', updateState),
       uploader.on('cancel', updateState),
       uploader.on('allComplete', updateState),
+      uploader.on('chunkComplete', updateState),
     ]
 
     // Initial state

@@ -23,9 +23,13 @@ import {
   setFileResponse,
   setFileChunks,
 } from './file-item'
-// import { createValidator } from '../validation/validator'
 import { uploadWithXHR } from '../upload/xhr'
-import { uploadChunked, createChunks } from '../upload/chunked'
+import {
+  uploadChunked,
+  createChunks,
+  isValidChunkLayout,
+  getUploadedChunkBytes,
+} from '../upload/chunked'
 import {
   createFileTooLargeError,
   createFileTooSmallError,
@@ -33,10 +37,48 @@ import {
   createMaxFilesExceededError,
   createInvalidDimensionsError,
   createValidationFailedError,
+  createUnknownError,
+  isUploadError,
 } from '../errors'
-import { matchesAnyMimePattern } from '../utils/mime'
+import { matchesAnyFileType } from '../utils/mime'
 import { isImage } from '../utils/file'
 import { getImageDimensions } from '../preview/dimensions'
+
+type UploadHandle = XHRUploadHandle | ChunkedUploadHandle
+
+/** Statuses that mean "work for this file is not finished yet" */
+const BUSY_STATUSES: ReadonlySet<FileStatus> = new Set<FileStatus>([
+  'pending',
+  'validating',
+  'ready',
+  'uploading',
+  'processing',
+  'paused',
+])
+
+function isPromiseLike<T>(value: unknown): value is PromiseLike<T> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { then?: unknown }).then === 'function'
+  )
+}
+
+function toUploadError(error: unknown, file?: FileItem): UploadError {
+  if (isUploadError(error)) {
+    return error
+  }
+  return createUnknownError(error, file)
+}
+
+/**
+ * Percentage (0-100) of `loaded` in `total`, never NaN/Infinity
+ */
+function toPercentage(loaded: number, total: number): number {
+  if (!(total > 0) || !Number.isFinite(total)) return 0
+  const ratio = Math.min(1, Math.max(0, loaded / total))
+  return Math.floor(ratio * 100)
+}
 
 /**
  * Create a new uploader instance
@@ -47,21 +89,20 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
 
   const emitter = new EventEmitter<UploaderEventMap>()
   const files = new Map<string, FileItem>()
-  const uploads = new Map<string, XHRUploadHandle | ChunkedUploadHandle>()
+  const uploads = new Map<string, UploadHandle>()
   const pausedFiles = new Set<string>()
-  const previewUrls = new Set<string>()
-
+  /** Async preparation (transformFile / async onAdd) that must finish before upload */
+  const preparing = new Map<string, Promise<void>>()
+  /** Current upload attempt per file; stale callbacks from older attempts are ignored */
+  const attempts = new Map<string, number>()
+  /** Server-side upload id restored with resumeFromState */
+  const uploadIds = new Map<string, string>()
+  let attemptCounter = 0
 
   /**
-   * Validate a file before adding
+   * Synchronous checks performed when a file is added
    */
-  async function validateFile(file: File): Promise<void> {
-    // Check max files
-    if (config.maxFiles !== undefined && files.size >= config.maxFiles) {
-      throw createMaxFilesExceededError(config.maxFiles)
-    }
-
-    // Check file size
+  function checkFileConstraints(file: File): void {
     if (config.maxFileSize !== undefined && file.size > config.maxFileSize) {
       throw createFileTooLargeError(file, config.maxFileSize)
     }
@@ -70,18 +111,27 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
       throw createFileTooSmallError(file, config.minFileSize)
     }
 
-    // Check file type
     if (config.allowedTypes && config.allowedTypes.length > 0) {
-      if (!matchesAnyMimePattern(file.type || 'application/octet-stream', config.allowedTypes)) {
+      if (!matchesAnyFileType(file, config.allowedTypes)) {
         throw createInvalidTypeError(file, config.allowedTypes)
       }
     }
 
     if (config.blockedTypes && config.blockedTypes.length > 0) {
-      if (matchesAnyMimePattern(file.type || 'application/octet-stream', config.blockedTypes)) {
-        throw createInvalidTypeError(file, config.allowedTypes ?? [])
+      if (matchesAnyFileType(file, config.blockedTypes)) {
+        const error = createInvalidTypeError(file, config.allowedTypes ?? [])
+        error.message = `File "${file.name}" has blocked type "${file.type || 'unknown'}"`
+        throw error
       }
     }
+  }
+
+  /**
+   * Validate a file before upload (size, type, image dimensions, custom validators)
+   */
+  async function validateFile(item: FileItem): Promise<void> {
+    const file = item.file
+    checkFileConstraints(file)
 
     // Check image dimensions if applicable
     if (isImage(file)) {
@@ -124,9 +174,14 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
       }
     }
 
-    // Run custom validators
+    // Run custom validators against the files added *before* this one
+    // (never against the file itself)
     if (config.validators) {
-      const existingFiles = Array.from(files.values())
+      const existingFiles: FileItem[] = []
+      for (const other of files.values()) {
+        if (other.id === item.id) break
+        existingFiles.push(other)
+      }
       for (const customValidator of config.validators) {
         try {
           await customValidator.validate(file, existingFiles)
@@ -142,50 +197,65 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
   }
 
   /**
+   * Report a file that was not added
+   */
+  function rejectFile(file: File, error: unknown): UploadError {
+    const uploadError = toUploadError(error)
+    config.onReject?.(file, uploadError)
+    emitter.emit('reject', file, uploadError)
+    return uploadError
+  }
+
+  /**
+   * Replace the underlying File after an async transform
+   */
+  function replaceFile(item: FileItem, file: File): void {
+    const mutable = item as { file: File; name: string; size: number; type: string }
+    mutable.file = file
+    mutable.name = file.name
+    mutable.size = file.size
+    mutable.type = file.type
+  }
+
+  /**
+   * Mark a file as failed and notify listeners
+   */
+  function failFile(file: FileItem, error: UploadError): void {
+    attempts.delete(file.id)
+    uploads.delete(file.id)
+    pausedFiles.delete(file.id)
+    setFileError(file, error)
+    config.onError?.(file, error)
+    emitter.emit('error', file, error)
+    checkAllComplete()
+  }
+
+  /**
    * Add a single file
    */
   function addFile(file: File): FileItem {
     // Synchronous validation for immediate feedback
-    if (config.maxFiles !== undefined && files.size >= config.maxFiles) {
-      throw createMaxFilesExceededError(config.maxFiles)
-    }
-
-    if (config.maxFileSize !== undefined && file.size > config.maxFileSize) {
-      throw createFileTooLargeError(file, config.maxFileSize)
-    }
-
-    if (config.minFileSize !== undefined && file.size < config.minFileSize) {
-      throw createFileTooSmallError(file, config.minFileSize)
-    }
-
-    if (config.allowedTypes && config.allowedTypes.length > 0) {
-      if (!matchesAnyMimePattern(file.type || 'application/octet-stream', config.allowedTypes)) {
-        throw createInvalidTypeError(file, config.allowedTypes)
+    try {
+      if (config.maxFiles !== undefined && files.size >= config.maxFiles) {
+        throw createMaxFilesExceededError(config.maxFiles)
       }
-    }
-
-    if (config.blockedTypes && config.blockedTypes.length > 0) {
-      if (matchesAnyMimePattern(file.type || 'application/octet-stream', config.blockedTypes)) {
-        throw createInvalidTypeError(file, config.allowedTypes ?? [])
-      }
+      checkFileConstraints(file)
+    } catch (error) {
+      throw rejectFile(file, error)
     }
 
     // Transform file if needed
     let finalFile = file
+    let transformPromise: PromiseLike<File> | undefined
     if (config.transformFile) {
-      const transformed = config.transformFile(file)
-      if (transformed instanceof Promise) {
-        // Handle async transform
-        transformed
-          .then((f) => {
-            const item = files.get(fileItem.id)
-            if (item) {
-              (item as { file: File }).file = f
-            }
-          })
-          .catch(() => {
-            // Ignore transform errors
-          })
+      let transformed: File | Promise<File>
+      try {
+        transformed = config.transformFile(file)
+      } catch (error) {
+        throw rejectFile(file, error)
+      }
+      if (isPromiseLike<File>(transformed)) {
+        transformPromise = transformed
       } else {
         finalFile = transformed
       }
@@ -197,20 +267,65 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
       previewOptions: config.previewOptions,
     })
 
-    // Track preview URL for cleanup
-    if (fileItem.preview) {
-      previewUrls.add(fileItem.preview)
-    }
-
     files.set(fileItem.id, fileItem)
 
     // Call onAdd callback
+    let addResult: ReturnType<NonNullable<UploaderConfig['onAdd']>> = undefined
     if (config.onAdd) {
-      const result = config.onAdd(fileItem)
-      if (result === false) {
+      try {
+        addResult = config.onAdd(fileItem)
+      } catch (error) {
         files.delete(fileItem.id)
-        throw new Error('File rejected by onAdd callback')
+        throw rejectFile(file, error)
       }
+      if (addResult === false) {
+        files.delete(fileItem.id)
+        throw rejectFile(
+          file,
+          createValidationFailedError(file, 'onAdd', 'File rejected by onAdd callback')
+        )
+      }
+    }
+
+    // Async preparation: transformFile returning a promise and/or async onAdd
+    const tasks: Array<Promise<void>> = []
+    if (transformPromise) {
+      tasks.push(
+        Promise.resolve(transformPromise).then((transformed) => {
+          if (files.get(fileItem.id) === fileItem) replaceFile(fileItem, transformed)
+        })
+      )
+    }
+    if (isPromiseLike<boolean>(addResult)) {
+      tasks.push(
+        Promise.resolve(addResult).then((accepted) => {
+          if (accepted === false) {
+            throw createValidationFailedError(file, 'onAdd', 'File rejected by onAdd callback')
+          }
+        })
+      )
+    }
+
+    if (tasks.length > 0) {
+      const ready = Promise.all(tasks).then(() => undefined)
+      preparing.set(fileItem.id, ready)
+      ready.then(
+        () => {
+          preparing.delete(fileItem.id)
+        },
+        (error: unknown) => {
+          preparing.delete(fileItem.id)
+          if (files.get(fileItem.id) !== fileItem) return
+          const uploadError = toUploadError(error, fileItem)
+          if (uploadError.code === 'VALIDATION_FAILED' && isPromiseLike(addResult)) {
+            // Rejected by async onAdd: drop the file
+            removeFile(fileItem.id)
+            rejectFile(file, uploadError)
+          } else {
+            failFile(fileItem, uploadError)
+          }
+        }
+      )
     }
 
     emitter.emit('add', fileItem)
@@ -226,7 +341,8 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
   }
 
   /**
-   * Add multiple files
+   * Add multiple files. Files that fail validation are skipped and reported
+   * through the `reject` event / `onReject` callback.
    */
   function addFiles(fileList: File[] | FileList): FileItem[] {
     const filesArray = Array.from(fileList)
@@ -237,11 +353,20 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
         const item = addFile(file)
         items.push(item)
       } catch {
-        // Continue with other files
+        // Already reported via the `reject` event; continue with other files
       }
     }
 
     return items
+  }
+
+  /**
+   * Revoke a preview object URL (data: URLs need no cleanup)
+   */
+  function revokePreview(file: FileItem): void {
+    if (file.preview && file.preview.startsWith('blob:') && typeof URL !== 'undefined') {
+      URL.revokeObjectURL(file.preview)
+    }
   }
 
   /**
@@ -252,22 +377,17 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
     if (!file) return
 
     // Cancel upload if in progress
+    attempts.delete(fileId)
     const uploadHandle = uploads.get(fileId)
-    if (uploadHandle) {
-      uploadHandle.abort()
-      uploads.delete(fileId)
-    }
+    uploads.delete(fileId)
+    uploadHandle?.abort()
 
-    // Cleanup preview URL
-    if (file.preview && previewUrls.has(file.preview)) {
-      if (file.preview.startsWith('blob:')) {
-        URL.revokeObjectURL(file.preview)
-      }
-      previewUrls.delete(file.preview)
-    }
+    revokePreview(file)
 
     files.delete(fileId)
     pausedFiles.delete(fileId)
+    preparing.delete(fileId)
+    uploadIds.delete(fileId)
 
     config.onRemove?.(file)
     emitter.emit('remove', file)
@@ -293,12 +413,13 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
         throw new Error(`File not found: ${fileId}`)
       }
 
-      if (file.status === 'uploading') {
-        return // Already uploading
+      if (file.status === 'uploading' || file.status === 'completed') {
+        return // Already uploading / completed
       }
 
-      if (file.status === 'completed') {
-        return // Already completed
+      if (file.status === 'paused') {
+        resume(fileId)
+        return
       }
 
       await uploadSingleFile(file)
@@ -311,35 +432,64 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
    * Upload a single file
    */
   async function uploadSingleFile(file: FileItem): Promise<void> {
+    if (uploads.has(file.id)) {
+      return // An upload for this file is already running
+    }
+
+    const attempt = ++attemptCounter
+    attempts.set(file.id, attempt)
+    const isCurrent = () => attempts.get(file.id) === attempt && files.get(file.id) === file
+
+    // Wait for async transform / onAdd
+    const ready = preparing.get(file.id)
+    if (ready) {
+      try {
+        await ready
+      } catch {
+        return // Reported when the preparation failed
+      }
+      if (!isCurrent()) return
+    }
+
     // Validate before upload
     try {
-      await validateFile(file.file)
+      await validateFile(file)
     } catch (error) {
-      setFileError(file, error as UploadError)
-      config.onError?.(file, error as UploadError)
-      emitter.emit('error', file, error as UploadError)
+      if (isCurrent()) failFile(file, toUploadError(error, file))
       return
     }
 
+    if (!isCurrent() || uploads.has(file.id)) return
+
+    ;(file as { error?: UploadError }).error = undefined
     updateFileStatus(file, 'uploading')
     emitter.emit('start', file)
 
     const startTime = Date.now()
+    const startBytes = file.uploadedBytes
+    let lastPercentage = 0
 
     const callbacks = {
       onProgress: (loaded: number, total: number) => {
-        const percentage = Math.round((loaded / total) * 100)
-        updateFileProgress(file, loaded, percentage)
+        if (!isCurrent()) return
+
+        const safeTotal = total > 0 && Number.isFinite(total) ? total : 0
+        const safeLoaded = Math.min(Math.max(0, loaded || 0), safeTotal)
+        // 100% is reserved for a completed upload (server response received)
+        const percentage = Math.max(lastPercentage, Math.min(99, toPercentage(safeLoaded, safeTotal)))
+        lastPercentage = percentage
+        updateFileProgress(file, safeLoaded, percentage)
 
         const elapsed = (Date.now() - startTime) / 1000
-        const speed = elapsed > 0 ? loaded / elapsed : 0
-        const remaining = total - loaded
-        const remainingTime = speed > 0 ? remaining / speed : Infinity
+        const transferred = Math.max(0, safeLoaded - startBytes)
+        const speed = elapsed > 0 ? transferred / elapsed : 0
+        const remaining = safeTotal - safeLoaded
+        const remainingTime = remaining <= 0 ? 0 : speed > 0 ? remaining / speed : Infinity
 
         const progress: UploadProgress = {
           file,
-          loaded,
-          total,
+          loaded: safeLoaded,
+          total: safeTotal,
           percentage,
           speed,
           remainingTime,
@@ -351,11 +501,14 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
         emitter.emit('progress', progress)
       },
       onComplete: (response: unknown) => {
+        if (!isCurrent()) return
+
+        attempts.delete(file.id)
+        uploads.delete(file.id)
+        pausedFiles.delete(file.id)
         setFileResponse(file, response)
         updateFileProgress(file, file.size, 100)
         updateFileStatus(file, 'completed')
-
-        uploads.delete(file.id)
 
         config.onComplete?.(file, response)
         emitter.emit('complete', file, response)
@@ -364,33 +517,48 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
         checkAllComplete()
       },
       onError: (error: UploadError) => {
-        setFileError(file, error)
-        uploads.delete(file.id)
-
-        config.onError?.(file, error)
-        emitter.emit('error', file, error)
+        if (!isCurrent()) return
+        if (error.code === 'CANCELLED') {
+          // Aborted outside of cancel()/pause()/removeFile() (those invalidate
+          // the attempt first): treat it as a cancellation, not a failure
+          attempts.delete(file.id)
+          uploads.delete(file.id)
+          updateFileStatus(file, 'cancelled')
+          emitter.emit('cancel', file)
+          checkAllComplete()
+          return
+        }
+        failFile(file, error)
       },
       onChunkComplete: (chunkIndex: number, totalChunks: number) => {
+        if (!isCurrent()) return
         emitter.emit('chunkComplete', file, chunkIndex, totalChunks)
-      },
-      onPause: () => {
-        emitter.emit('pause', file)
-      },
-      onResume: () => {
-        emitter.emit('resume', file)
       },
     }
 
-    let handle: XHRUploadHandle | ChunkedUploadHandle
+    let handle: UploadHandle
 
-    if (config.chunked) {
-      // Setup chunks
-      const chunks = createChunks(file.size, config.chunkSize ?? 1024 * 1024)
-      setFileChunks(file, chunks)
+    try {
+      if (config.chunked) {
+        // Keep an existing (resumed / partially uploaded) chunk layout
+        if (!isValidChunkLayout(file.chunks, file.size)) {
+          setFileChunks(file, createChunks(file.size, config.chunkSize ?? 1024 * 1024))
+        }
+        handle = uploadChunked(file, config, callbacks, {
+          uploadId: uploadIds.get(file.id) ?? file.id,
+        })
+      } else {
+        handle = uploadWithXHR(file, config, callbacks)
+      }
+    } catch (error) {
+      if (isCurrent()) failFile(file, toUploadError(error, file))
+      return
+    }
 
-      handle = uploadChunked(file, config, callbacks)
-    } else {
-      handle = uploadWithXHR(file, config, callbacks)
+    // The handle may already have failed synchronously
+    if (!isCurrent() || file.status !== 'uploading') {
+      handle.promise.catch(() => {})
+      return
     }
 
     uploads.set(file.id, handle)
@@ -420,37 +588,44 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
   }
 
   /**
-   * Check if all files are complete
+   * Fire allComplete once no file has outstanding work
    */
   function checkAllComplete(): void {
     const allFiles = Array.from(files.values())
-    const uploading = allFiles.filter(
-      (f) => f.status === 'uploading' || f.status === 'pending' || f.status === 'ready'
-    )
+    if (allFiles.length === 0) return
+    if (allFiles.some((f) => BUSY_STATUSES.has(f.status))) return
+    if (!allFiles.some((f) => f.status === 'completed' || f.status === 'error')) return
 
-    if (uploading.length === 0 && allFiles.length > 0) {
-      const completedFiles = allFiles.filter((f) => f.status === 'completed')
-      config.onAllComplete?.(completedFiles)
-      emitter.emit('allComplete', completedFiles)
-    }
+    const completedFiles = allFiles.filter((f) => f.status === 'completed')
+    config.onAllComplete?.(completedFiles)
+    emitter.emit('allComplete', completedFiles)
   }
 
   /**
-   * Pause upload
+   * Pause upload.
+   *
+   * Chunked uploads finish their in-flight chunks and continue with the
+   * remaining chunks on resume. Non-chunked (single request) uploads cannot be
+   * paused mid-request: the request is aborted and restarted on resume.
    */
   function pause(fileId?: string): void {
     if (fileId) {
       const file = files.get(fileId)
-      const handle = uploads.get(fileId)
+      if (!file || file.status !== 'uploading') return
 
-      if (file && handle && file.status === 'uploading') {
-        if ('pause' in handle) {
-          handle.pause()
-        }
-        pausedFiles.add(fileId)
-        updateFileStatus(file, 'paused')
-        emitter.emit('pause', file)
+      const handle = uploads.get(fileId)
+      if (handle && 'pause' in handle) {
+        handle.pause()
+      } else {
+        // Abort the single request (or the pending validation); restart on resume
+        attempts.delete(fileId)
+        uploads.delete(fileId)
+        handle?.abort()
       }
+
+      pausedFiles.add(fileId)
+      updateFileStatus(file, 'paused')
+      emitter.emit('pause', file)
     } else {
       // Pause all
       for (const [id, file] of files) {
@@ -467,23 +642,27 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
   function resume(fileId?: string): void {
     if (fileId) {
       const file = files.get(fileId)
+      if (!file || !pausedFiles.has(fileId)) return
+
+      pausedFiles.delete(fileId)
       const handle = uploads.get(fileId)
 
-      if (file && pausedFiles.has(fileId)) {
-        if (handle && 'resume' in handle) {
-          handle.resume()
-        } else {
-          // Re-upload if no handle
-          uploadSingleFile(file).catch(() => {})
+      updateFileStatus(file, 'uploading')
+      emitter.emit('resume', file)
+
+      if (handle && 'resume' in handle) {
+        handle.resume()
+      } else {
+        // Restart: single-request uploads start over from byte 0
+        if (!config.chunked) {
+          updateFileProgress(file, 0, 0)
         }
-        pausedFiles.delete(fileId)
-        updateFileStatus(file, 'uploading')
-        emitter.emit('resume', file)
+        uploadSingleFile(file).catch(() => {})
       }
     } else {
       // Resume all
-      for (const fileId of pausedFiles) {
-        resume(fileId)
+      for (const id of Array.from(pausedFiles)) {
+        resume(id)
       }
     }
   }
@@ -494,17 +673,17 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
   function cancel(fileId?: string): void {
     if (fileId) {
       const file = files.get(fileId)
-      const handle = uploads.get(fileId)
+      if (!file || file.status === 'completed' || file.status === 'cancelled') return
 
-      if (file) {
-        if (handle) {
-          handle.abort()
-          uploads.delete(fileId)
-        }
-        pausedFiles.delete(fileId)
-        updateFileStatus(file, 'cancelled')
-        emitter.emit('cancel', file)
-      }
+      attempts.delete(fileId)
+      const handle = uploads.get(fileId)
+      uploads.delete(fileId)
+      handle?.abort()
+      pausedFiles.delete(fileId)
+
+      updateFileStatus(file, 'cancelled')
+      emitter.emit('cancel', file)
+      checkAllComplete()
     } else {
       // Cancel all
       for (const [id, file] of files) {
@@ -516,16 +695,28 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
   }
 
   /**
-   * Retry failed upload
+   * Retry failed upload.
+   *
+   * A chunked upload that failed keeps its successfully uploaded chunks and
+   * only re-sends the missing ones. A cancelled upload starts over.
    */
   function retry(fileId?: string): void {
     if (fileId) {
       const file = files.get(fileId)
       if (file && (file.status === 'error' || file.status === 'cancelled')) {
+        const resumable =
+          file.status === 'error' && config.chunked && isValidChunkLayout(file.chunks, file.size)
+
+        if (resumable) {
+          const uploaded = getUploadedChunkBytes(file.chunks)
+          updateFileProgress(file, uploaded, Math.min(99, toPercentage(uploaded, file.size)))
+        } else {
+          (file as { chunks?: unknown }).chunks = undefined
+          updateFileProgress(file, 0, 0)
+        }
+
         updateFileStatus(file, 'pending')
-        ;(file as { error: undefined }).error = undefined
-        ;(file as { progress: number }).progress = 0
-        ;(file as { uploadedBytes: number }).uploadedBytes = 0
+        ;(file as { error?: UploadError }).error = undefined
 
         uploadSingleFile(file).catch(() => {})
       }
@@ -584,28 +775,32 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
     const failedFiles = allFiles.filter((f) => f.status === 'error').length
 
     const totalBytes = allFiles.reduce((sum, f) => sum + f.size, 0)
-    const uploadedBytes = allFiles.reduce((sum, f) => sum + f.uploadedBytes, 0)
+    const uploadedBytes = allFiles.reduce(
+      (sum, f) =>
+        sum + (f.status === 'completed' ? f.size : Math.min(f.size, Math.max(0, f.uploadedBytes))),
+      0
+    )
 
-    const percentage = totalBytes > 0 ? Math.round((uploadedBytes / totalBytes) * 100) : 0
+    const allDone = totalFiles > 0 && completedFiles === totalFiles
+    let percentage = totalBytes > 0 ? toPercentage(uploadedBytes, totalBytes) : allDone ? 100 : 0
+    if (percentage >= 100 && !allDone) {
+      percentage = 99
+    }
 
     // Calculate average speed
-    const uploadingFiles = allFiles.filter((f) => f.status === 'uploading' && f.startedAt)
     let speed = 0
-
-    if (uploadingFiles.length > 0) {
-      const now = Date.now()
-      for (const file of uploadingFiles) {
-        if (file.startedAt) {
-          const elapsed = (now - file.startedAt.getTime()) / 1000
-          if (elapsed > 0) {
-            speed += file.uploadedBytes / elapsed
-          }
+    const now = Date.now()
+    for (const file of allFiles) {
+      if (file.status === 'uploading' && file.startedAt) {
+        const elapsed = (now - file.startedAt.getTime()) / 1000
+        if (elapsed > 0) {
+          speed += file.uploadedBytes / elapsed
         }
       }
     }
 
-    const remaining = totalBytes - uploadedBytes
-    const remainingTime = speed > 0 ? remaining / speed : Infinity
+    const remaining = Math.max(0, totalBytes - uploadedBytes)
+    const remainingTime = remaining === 0 ? 0 : speed > 0 ? remaining / speed : Infinity
 
     return {
       totalFiles,
@@ -629,17 +824,18 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
     }
 
     return {
-      fileId: file.id,
+      fileId: uploadIds.get(file.id) ?? file.id,
       fileName: file.name,
       fileSize: file.size,
-      uploadedBytes: file.uploadedBytes,
+      uploadedBytes: getUploadedChunkBytes(file.chunks),
       chunks: file.chunks.map((c) => ({ ...c })),
       metadata: { ...file.metadata },
     }
   }
 
   /**
-   * Resume from saved state
+   * Resume from saved state. The next `upload()` only sends the chunks that
+   * are not marked as uploaded, using the saved `fileId` as server-side id.
    */
   function resumeFromState(fileId: string, state: UploadState): void {
     const file = files.get(fileId)
@@ -647,15 +843,34 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
       throw new Error(`File not found: ${fileId}`)
     }
 
-    // Restore chunk state
-    setFileChunks(file, state.chunks)
-    ;(file as { uploadedBytes: number }).uploadedBytes = state.uploadedBytes
-    ;(file as { metadata: Record<string, unknown> }).metadata = { ...state.metadata }
+    if (file.status === 'uploading' || uploads.has(fileId)) {
+      throw new Error('Cannot restore upload state while the file is uploading')
+    }
 
-    // Calculate progress
-    const uploadedChunks = state.chunks.filter((c) => c.uploaded).length
-    const progress = Math.round((uploadedChunks / state.chunks.length) * 100)
-    updateFileProgress(file, state.uploadedBytes, progress)
+    if (!state || state.fileSize !== file.size) {
+      throw new Error(
+        `Upload state does not match file "${file.name}" (expected size ${file.size}, got ${String(state?.fileSize)})`
+      )
+    }
+
+    if (!isValidChunkLayout(state.chunks, file.size)) {
+      throw new Error('Upload state has an invalid chunk layout')
+    }
+
+    // Restore chunk state
+    setFileChunks(
+      file,
+      state.chunks.map((c) => ({ ...c, uploaded: c.uploaded === true, retries: 0 }))
+    )
+    ;(file as { metadata: Record<string, unknown> }).metadata = { ...state.metadata }
+    if (typeof state.fileId === 'string' && state.fileId) {
+      uploadIds.set(file.id, state.fileId)
+    }
+
+    // Calculate progress from the chunks that are actually uploaded
+    const uploadedBytes = getUploadedChunkBytes(file.chunks)
+    ;(file as { currentChunk: number }).currentChunk = state.chunks.filter((c) => c.uploaded).length
+    updateFileProgress(file, uploadedBytes, Math.min(99, toPercentage(uploadedBytes, file.size)))
   }
 
   /**
@@ -679,9 +894,10 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
   }
 
   /**
-   * Update configuration
+   * Update configuration (validated; an invalid update throws and is not applied)
    */
   function setConfig(newConfig: Partial<UploaderConfig>): void {
+    validateConfig({ ...config, ...newConfig })
     Object.assign(config, newConfig)
   }
 
@@ -693,26 +909,29 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
   }
 
   /**
-   * Cleanup
+   * Cleanup: aborts uploads (without error events), revokes previews and
+   * removes all listeners.
    */
   function destroy(): void {
+    attempts.clear()
+    preparing.clear()
+
     // Cancel all uploads
-    for (const handle of uploads.values()) {
+    const handles = Array.from(uploads.values())
+    uploads.clear()
+    for (const handle of handles) {
       handle.abort()
     }
-    uploads.clear()
 
     // Cleanup preview URLs
-    for (const url of previewUrls) {
-      if (url.startsWith('blob:')) {
-        URL.revokeObjectURL(url)
-      }
+    for (const file of files.values()) {
+      revokePreview(file)
     }
-    previewUrls.clear()
 
     // Clear files
     files.clear()
     pausedFiles.clear()
+    uploadIds.clear()
 
     // Remove all listeners
     emitter.removeAllListeners()

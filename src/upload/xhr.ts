@@ -4,125 +4,132 @@ import {
   createServerError,
   createTimeoutError,
   createCancelledError,
+  createUnknownError,
 } from '../errors'
-import { calculateProgress } from './progress'
+
+function parseResponse(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown
+  } catch {
+    return text
+  }
+}
 
 /**
- * Upload a file using XMLHttpRequest
+ * Upload a file using XMLHttpRequest.
+ *
+ * Progress is reported in bytes of the file (the multipart overhead of the
+ * request body is scaled out), so `loaded` never exceeds `file.size`.
+ * `abort()` cancels the request and rejects the promise with a `CANCELLED`
+ * error without calling `onError`.
  */
 export function uploadWithXHR(
   file: FileItem,
   config: UploaderConfig,
   callbacks: UploadCallbacks
 ): XHRUploadHandle {
-  const xhr = new XMLHttpRequest()
-  let aborted = false
-  const startTime = Date.now()
+  let xhr: XMLHttpRequest | undefined
+  let settled = false
+  let rejectPromise!: (error: Error) => void
 
   const promise = new Promise<unknown>((resolve, reject) => {
-    // Determine endpoint
-    const endpoint =
-      typeof config.endpoint === 'function' ? config.endpoint(file) : config.endpoint
+    rejectPromise = reject
 
-    // Create FormData
-    const formData = new FormData()
-    formData.append(config.fieldName ?? 'file', file.file, file.name)
-
-    // Apply transformRequest if provided
-    const finalFormData = config.transformRequest
-      ? config.transformRequest(formData, file)
-      : formData
-
-    // Configure XHR
-    xhr.open(config.method ?? 'POST', endpoint, true)
-
-    // Set headers
-    const headers =
-      typeof config.headers === 'function' ? config.headers(file) : config.headers
-
-    if (headers) {
-      for (const [key, value] of Object.entries(headers)) {
-        xhr.setRequestHeader(key, value)
-      }
+    const fail = (error: ReturnType<typeof createNetworkError>) => {
+      if (settled) return
+      settled = true
+      callbacks.onError?.(error)
+      reject(error)
     }
 
-    // Set credentials
-    xhr.withCredentials = config.withCredentials ?? false
+    try {
+      // Determine endpoint
+      const endpoint =
+        typeof config.endpoint === 'function' ? config.endpoint(file) : config.endpoint
 
-    // Set timeout
-    if (config.timeout) {
-      xhr.timeout = config.timeout
-    }
+      // Create FormData
+      const formData = new FormData()
+      formData.append(config.fieldName ?? 'file', file.file, file.name)
 
-    // Track upload progress
-    xhr.upload.addEventListener('progress', (event) => {
-      if (event.lengthComputable && !aborted) {
-        const progress = calculateProgress(event.loaded, event.total, startTime)
-        callbacks.onProgress?.(event.loaded, event.total)
+      // Apply transformRequest if provided
+      const finalFormData = config.transformRequest
+        ? config.transformRequest(formData, file)
+        : formData
 
-        // Update file item properties
-        ;(file as { uploadedBytes: number }).uploadedBytes = event.loaded
-        ;(file as { progress: number }).progress = progress.percentage
-      }
-    })
+      const headers =
+        typeof config.headers === 'function' ? config.headers(file) : config.headers
 
-    // Handle completion
-    xhr.onload = () => {
-      if (aborted) return
+      const request = new XMLHttpRequest()
+      xhr = request
 
-      if (xhr.status >= 200 && xhr.status < 300) {
-        let response: unknown
-        try {
-          response = JSON.parse(xhr.responseText)
-        } catch {
-          response = xhr.responseText
+      // Configure XHR
+      request.open(config.method ?? 'POST', endpoint, true)
+
+      if (headers) {
+        for (const [key, value] of Object.entries(headers)) {
+          request.setRequestHeader(key, value)
         }
-        callbacks.onComplete?.(response)
-        resolve(response)
-      } else {
-        let response: unknown
-        try {
-          response = JSON.parse(xhr.responseText)
-        } catch {
-          response = xhr.responseText
-        }
-        const error = createServerError(xhr.status, response, file)
-        callbacks.onError?.(error)
-        reject(error)
       }
-    }
 
-    // Handle network error
-    xhr.onerror = () => {
-      if (aborted) return
-      const error = createNetworkError(file)
-      callbacks.onError?.(error)
-      reject(error)
-    }
+      // Set credentials
+      request.withCredentials = config.withCredentials ?? false
 
-    // Handle timeout
-    xhr.ontimeout = () => {
-      if (aborted) return
-      const error = createTimeoutError(file)
-      callbacks.onError?.(error)
-      reject(error)
-    }
+      // Set timeout
+      if (config.timeout) {
+        request.timeout = config.timeout
+      }
 
-    // Handle abort
-    xhr.onabort = () => {
-      const error = createCancelledError(file)
-      callbacks.onError?.(error)
-      reject(error)
-    }
+      // Track upload progress
+      request.upload.addEventListener('progress', (event) => {
+        if (settled || !event.lengthComputable || !(event.total > 0)) return
+        const ratio = Math.min(1, Math.max(0, event.loaded / event.total))
+        const loaded = Math.round(ratio * file.size)
+        callbacks.onProgress?.(loaded, file.size)
+      })
 
-    // Send request
-    xhr.send(finalFormData)
+      // Handle completion
+      request.onload = () => {
+        if (settled) return
+
+        const response = parseResponse(request.responseText)
+        if (request.status >= 200 && request.status < 300) {
+          settled = true
+          callbacks.onComplete?.(response)
+          resolve(response)
+        } else {
+          fail(createServerError(request.status, response, file))
+        }
+      }
+
+      // Handle network error
+      request.onerror = () => {
+        fail(createNetworkError(file))
+      }
+
+      // Handle timeout
+      request.ontimeout = () => {
+        fail(createTimeoutError(file))
+      }
+
+      // Handle an abort not initiated through abort() (e.g. by the browser)
+      request.onabort = () => {
+        fail(createCancelledError(file))
+      }
+
+      // Send request
+      request.send(finalFormData)
+    } catch (error) {
+      // endpoint/headers/transformRequest callbacks or XHR setup threw
+      fail(createUnknownError(error, file))
+    }
   })
 
   return {
     abort: () => {
-      aborted = true
-      xhr.abort()
+      if (settled) return
+      settled = true
+      rejectPromise(createCancelledError(file))
+      xhr?.abort()
     },
     promise,
   }

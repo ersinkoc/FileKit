@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import type { PreviewOptions, ImageDimensions } from '../../../types'
 import { useImagePreview } from '../hooks/useImagePreview'
 
@@ -40,14 +40,19 @@ export function ImagePreview({
     type,
   })
 
-  // Handle callbacks
-  if (dimensions && onLoad) {
-    onLoad(dimensions)
-  }
+  // Handle callbacks (once per result, not on every render)
+  const onLoadRef = useRef(onLoad)
+  const onErrorRef = useRef(onError)
+  onLoadRef.current = onLoad
+  onErrorRef.current = onError
 
-  if (error && onError) {
-    onError(error)
-  }
+  useEffect(() => {
+    if (dimensions) onLoadRef.current?.(dimensions)
+  }, [dimensions])
+
+  useEffect(() => {
+    if (error) onErrorRef.current?.(error)
+  }, [error])
 
   // Loading state
   if (isLoading) {
