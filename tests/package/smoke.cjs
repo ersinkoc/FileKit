@@ -3,7 +3,24 @@ const assert = require('node:assert/strict')
 const filekit = require('@oxog/filekit')
 const filekitReact = require('@oxog/filekit/react')
 const React = require('react')
-const { renderToString } = require('react-dom/server')
+
+// react-dom is not a peer (the adapter never imports it), so scripts/check-package.mjs
+// does not install it; add the version matching the installed react for SSR.
+function requireReactDomServer() {
+  try {
+    return require('react-dom/server')
+  } catch {
+    const { execFileSync } = require('node:child_process')
+    const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+    execFileSync(
+      npm,
+      ['install', '--prefer-offline', '--ignore-scripts', '--no-audit', '--no-fund', '--no-package-lock', `react-dom@${React.version}`],
+      { stdio: 'inherit', shell: process.platform === 'win32' }
+    )
+    return require('react-dom/server')
+  }
+}
+const { renderToString } = requireReactDomServer()
 
 // Node 18 has no global File (node:buffer has one)
 const File = globalThis.File ?? require('node:buffer').File

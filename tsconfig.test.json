@@ -1,10 +1,9 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "rootDir": ".",
-    "noEmit": true,
     "types": ["vitest/globals", "node"]
   },
-  "include": ["src/**/*", "tests/**/*", "vitest.config.ts", "tsup.config.ts"],
-  "exclude": ["node_modules", "dist", "tests/package"]
+  "include": ["src", "tests", "vitest.config.ts", "tsup.config.ts"],
+  // Consumer fixtures import the installed package; check-package.mjs checks them
+  "exclude": ["tests/package"]
 }

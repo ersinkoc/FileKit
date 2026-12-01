@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- `@types/react` is declared as an optional peer dependency (like `react`): the
+  types of `@oxog/filekit/react` import React's types, which React 19 no longer
+  bundles.
+- Exported functions, components and classes keep their names in the minified
+  build (`DropZone.name === 'DropZone'`); 1.1.1 renamed them to one or two letters.
+- The top-level `types` field now points to `./dist/index.d.cts`, matching `main`
+  (`./dist/index.cjs`); `exports` already gave each format its own types.
+- `@oxog/filekit/react` now has types under TypeScript's `moduleResolution: "node"`
+  too (`typesVersions`).
+- `engines.node` is `>=18` (was `>=18.0.0`, same range).
+
+### Internal
+- Tooling: adopted oxog-standard (managed CI and Trusted Publishing release
+  workflow, ESLint 10 flat config with typescript-eslint recommended-type-checked
+  and the React hooks rules, packed-archive checks with publint and Are The Types
+  Wrong). The intentional "create the uploader once" hook dependencies are
+  annotated instead of changed.
+
 ## [1.1.1] - 2026-12-01
 
 ### Fixed

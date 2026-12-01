@@ -16,6 +16,8 @@ export default defineConfig({
   treeshake: true,
   sourcemap: true,
   target: 'es2020',
+  // Exported functions and classes keep their names in the minified build.
+  keepNames: true,
   outDir: 'dist',
   external: ['react', 'react-dom'],
   esbuildOptions(options) {

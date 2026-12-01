@@ -66,12 +66,13 @@ export function useDropZone(config: UseDropZoneConfig): UseDropZoneResult {
   // Create uploader
   const uploader = useMemo(
     () => createUploader({ ...config, endpoint: config.endpoint ?? missingEndpoint }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- created once; the effect below syncs later config
     []
   )
 
   // Keep the uploader in sync with the latest props (callbacks, limits, ...)
   useEffect(() => {
-    const { onFilesSelected, ...rest } = config
+    const { onFilesSelected: _onFilesSelected, ...rest } = config
     uploader.setConfig({ ...rest, endpoint: config.endpoint ?? missingEndpoint })
   })
 

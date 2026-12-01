@@ -57,6 +57,7 @@ export function useUploader(config: UploaderConfig): UseUploaderResult {
   }))
 
   // Create uploader instance
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- created once; the effect below syncs later config
   const uploader = useMemo(() => createUploader(config), [])
 
   // Keep the uploader in sync with the latest props (callbacks, limits, ...)

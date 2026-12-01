@@ -8,6 +8,7 @@ export interface FileKitProviderProps extends UploaderConfig {
 }
 
 export function FileKitProvider({ children, ...config }: FileKitProviderProps) {
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- created once; the effect below syncs later config
   const uploader = useMemo(() => createUploader(config), [])
 
   // Update config when props change

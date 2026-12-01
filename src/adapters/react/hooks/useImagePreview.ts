@@ -60,6 +60,7 @@ export function useImagePreview(
     return () => {
       cancelled = true
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-run on option values, not on a new options object each render
   }, [file, options.maxWidth, options.maxHeight, options.quality, options.type])
 
   return {
