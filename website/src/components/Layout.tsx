@@ -113,7 +113,7 @@ export default function Layout() {
 
               {/* GitHub Link */}
               <a
-                href="https://github.com/ersinkoc/filekit"
+                href="https://github.com/ersinkoc/FileKit"
                 target="_blank"
                 rel="noopener noreferrer"
                 className={clsx(
@@ -269,7 +269,7 @@ export default function Layout() {
               theme === 'dark' ? 'text-zinc-500' : 'text-zinc-400'
             )}>
               <a
-                href="https://github.com/ersinkoc/filekit"
+                href="https://github.com/ersinkoc/FileKit"
                 target="_blank"
                 rel="noopener noreferrer"
                 className={clsx(

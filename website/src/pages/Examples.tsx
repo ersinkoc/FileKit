@@ -6,89 +6,88 @@ const examples = [
     icon: Upload,
     title: 'Basic Upload',
     description: 'Simple file upload with progress tracking and validation.',
-    code: `const uploader = createUploader({
+    code: `import { createUploader } from '@oxog/filekit'
+
+const uploader = createUploader({
   endpoint: '/api/upload',
   maxFileSize: 10 * 1024 * 1024,
 })
 
-uploader.on('progress', (file) => {
-  console.log(\`\${file.name}: \${file.progress}%\`)
+uploader.on('progress', ({ file, percentage }) => {
+  console.log(\`\${file.name}: \${percentage}%\`)
 })
 
 uploader.addFile(file)
-uploader.uploadAll()`,
+await uploader.uploadAll()`,
   },
   {
     icon: Image,
     title: 'Image Gallery',
     description: 'Upload images with preview thumbnails and compression.',
-    code: `const uploader = createUploader({
+    code: `import { createUploader, createImagePreview, compressImage } from '@oxog/filekit'
+
+const uploader = createUploader({
   endpoint: '/api/upload',
   allowedTypes: ['image/*'],
+  // Compress before upload (the upload waits for the promise)
+  transformFile: (file) => compressImage(file, { maxWidth: 1920, quality: 0.8 }),
 })
 
-uploader.on('add', async (file) => {
-  // Generate thumbnail
-  const preview = await createImagePreview(file.file, {
+uploader.on('add', async (item) => {
+  // Generate a thumbnail of the compressed file
+  const preview = await createImagePreview(item.file, {
     maxWidth: 200,
     maxHeight: 200,
   })
-  displayThumbnail(file.id, preview)
-
-  // Compress before upload
-  const compressed = await compressImage(file.file, {
-    maxWidth: 1920,
-    quality: 0.8,
-  })
-  file.file = compressed
+  displayThumbnail(item.id, preview.url)
 })`,
   },
   {
     icon: Layers,
     title: 'Drag and Drop',
-    description: 'Full-featured drop zone with visual feedback.',
-    code: `const dropzone = createDropZone(element, {
-  accept: ['image/*', 'application/pdf'],
+    description: 'Drop zone with visual feedback that feeds an uploader.',
+    code: `import { createDropZone } from '@oxog/filekit'
+
+const dropZone = createDropZone(element, {
+  endpoint: '/api/upload',
+  allowedTypes: ['image/*', 'application/pdf'],
   multiple: true,
-})
-
-dropzone.on('dragenter', () => {
-  element.classList.add('drag-active')
-})
-
-dropzone.on('dragleave', () => {
-  element.classList.remove('drag-active')
-})
-
-dropzone.on('drop', (files) => {
-  uploader.addFiles(files)
+  activeClass: 'drag-active',
+  rejectClass: 'drag-reject',
+  onDrop: (items) => {
+    console.log('Added:', items.map((item) => item.name))
+    void dropZone.uploader.uploadAll()
+  },
 })`,
   },
   {
     icon: Video,
     title: 'Large File Upload',
     description: 'Chunked upload for large video files with resume support.',
-    code: `const uploader = createUploader({
+    code: `import { createUploader } from '@oxog/filekit'
+
+const uploader = createUploader({
   endpoint: '/api/upload',
   allowedTypes: ['video/*'],
-  chunked: {
-    enabled: true,
-    chunkSize: 10 * 1024 * 1024, // 10MB
-    parallel: 3,
-    retries: 5,
-  },
+  chunked: true,
+  chunkSize: 10 * 1024 * 1024, // 10MB
+  parallelChunks: 3,
+  retryChunks: 5,
 })
 
-uploader.on('chunkComplete', (file, chunk) => {
-  console.log(\`Chunk \${chunk.index + 1}/\${chunk.total}\`)
-  saveProgress(file.id, chunk.index)
+uploader.on('chunkComplete', (file, chunkIndex, totalChunks) => {
+  console.log(\`Chunk \${chunkIndex + 1}/\${totalChunks}\`)
+  // Persist the state to resume later with resumeFromState()
+  saveProgress(file.id, uploader.getState(file.id))
 })`,
   },
   {
     icon: FileText,
     title: 'Form Integration',
     description: 'Integrate file uploads with form submissions.',
-    code: `const form = document.querySelector('form')
+    code: `import { createUploader } from '@oxog/filekit'
+
+const form = document.querySelector('form')!
 const uploader = createUploader({
   endpoint: '/api/upload',
   autoUpload: false,
@@ -100,20 +99,24 @@ form.addEventListener('submit', async (e) => {
   // Upload files first
   await uploader.uploadAll()
 
-  // Get uploaded file IDs
-  const fileIds = uploader.getFiles()
-    .filter(f => f.status === 'completed')
-    .map(f => f.response.id)
+  // IDs returned by the server (here: responses like { id: string })
+  const fileIds = uploader
+    .getFilesByStatus('completed')
+    .map((f) => (f.response as { id: string }).id)
 
   // Submit form with file IDs
-  submitForm({ ...formData, files: fileIds })
+  const data = new FormData(form)
+  fileIds.forEach((id) => data.append('files', id))
+  await fetch(form.action, { method: 'POST', body: data })
 })`,
   },
   {
     icon: Zap,
     title: 'React Component',
-    description: 'Complete React implementation with hooks.',
-    code: `function FileUpload() {
+    description: 'React implementation with hooks.',
+    code: `import { useUploader, DropZone, FileList } from '@oxog/filekit/react'
+
+function FileUpload() {
   const {
     files,
     addFiles,
@@ -130,10 +133,8 @@ form.addEventListener('submit', async (e) => {
       <DropZone onDrop={addFiles}>
         Drop files here
       </DropZone>
-
       <FileList files={files} showPreview />
-
-      <button onClick={uploadAll} disabled={isUploading}>
+      <button onClick={() => uploadAll()} disabled={isUploading}>
         Upload ({progress.percentage}%)
       </button>
     </div>

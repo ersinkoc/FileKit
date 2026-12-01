@@ -1,552 +1,419 @@
 import CodeBlock from '../../components/CodeBlock'
+import { Page, Section, P, C, H3, Table } from '../../components/DocsUI'
 
 export default function APIReference() {
   return (
-    <div className="prose prose-invert max-w-none">
-      <h1 className="text-3xl font-bold text-white mb-4">API Reference</h1>
-      <p className="text-zinc-400 text-lg mb-8">
-        Complete API reference for FileKit.
-      </p>
-
+    <Page title="API Reference" intro="Complete API reference for @oxog/filekit 1.1.0.">
       {/* createUploader */}
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">createUploader</h2>
-        <p className="text-zinc-400 mb-4">
-          Creates a new uploader instance.
-        </p>
+      <Section title="createUploader">
+        <P>Creates a new uploader instance. Throws if the config is invalid.</P>
         <CodeBlock
           code={`function createUploader(config: UploaderConfig): Uploader`}
           language="typescript"
         />
 
-        <h3 className="text-xl font-semibold text-white mt-6 mb-3">UploaderConfig</h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-zinc-800">
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Property</th>
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Type</th>
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Default</th>
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Description</th>
-              </tr>
-            </thead>
-            <tbody className="text-zinc-400">
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">endpoint</code></td>
-                <td className="py-3 px-4">string | (file) =&gt; string</td>
-                <td className="py-3 px-4">Required</td>
-                <td className="py-3 px-4">Upload URL</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">maxFileSize</code></td>
-                <td className="py-3 px-4">number</td>
-                <td className="py-3 px-4">Infinity</td>
-                <td className="py-3 px-4">Max file size in bytes</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">minFileSize</code></td>
-                <td className="py-3 px-4">number</td>
-                <td className="py-3 px-4">0</td>
-                <td className="py-3 px-4">Min file size in bytes</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">allowedTypes</code></td>
-                <td className="py-3 px-4">string[]</td>
-                <td className="py-3 px-4">['*/*']</td>
-                <td className="py-3 px-4">Allowed MIME types</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">maxFiles</code></td>
-                <td className="py-3 px-4">number</td>
-                <td className="py-3 px-4">Infinity</td>
-                <td className="py-3 px-4">Max number of files</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">autoUpload</code></td>
-                <td className="py-3 px-4">boolean</td>
-                <td className="py-3 px-4">false</td>
-                <td className="py-3 px-4">Auto upload on add</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">sequential</code></td>
-                <td className="py-3 px-4">boolean</td>
-                <td className="py-3 px-4">false</td>
-                <td className="py-3 px-4">Upload one at a time</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">headers</code></td>
-                <td className="py-3 px-4">object | () =&gt; object</td>
-                <td className="py-3 px-4">{'{}'}</td>
-                <td className="py-3 px-4">Request headers</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">withCredentials</code></td>
-                <td className="py-3 px-4">boolean</td>
-                <td className="py-3 px-4">false</td>
-                <td className="py-3 px-4">Include cookies</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">fieldName</code></td>
-                <td className="py-3 px-4">string</td>
-                <td className="py-3 px-4">'file'</td>
-                <td className="py-3 px-4">Form field name</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">retries</code></td>
-                <td className="py-3 px-4">number</td>
-                <td className="py-3 px-4">0</td>
-                <td className="py-3 px-4">Retry attempts</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">retryDelay</code></td>
-                <td className="py-3 px-4">number</td>
-                <td className="py-3 px-4">1000</td>
-                <td className="py-3 px-4">Retry delay in ms</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">chunked</code></td>
-                <td className="py-3 px-4">ChunkedConfig</td>
-                <td className="py-3 px-4">-</td>
-                <td className="py-3 px-4">Chunked upload config</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">validators</code></td>
-                <td className="py-3 px-4">Validator[]</td>
-                <td className="py-3 px-4">[]</td>
-                <td className="py-3 px-4">Custom validators</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <H3>UploaderConfig</H3>
+        <Table
+          head={['Property', 'Type', 'Default', 'Description']}
+          rows={[
+            ['endpoint', 'string | (file: FileItem) => string', 'required', 'Upload URL'],
+            ['method', "'POST' | 'PUT' | 'PATCH'", "'POST'", 'HTTP method (the chunk merge request is always POST)'],
+            ['headers', 'Record<string, string> | (file) => Record<string, string>', '-', 'Request headers'],
+            ['fieldName', 'string', "'file'", 'Form field name of the file'],
+            ['withCredentials', 'boolean', 'false', 'Send cookies with cross-origin requests'],
+            ['timeout', 'number', '0 (none)', 'Request timeout in ms'],
+            ['maxFileSize', 'number', '-', 'Max file size in bytes'],
+            ['minFileSize', 'number', '-', 'Min file size in bytes'],
+            ['maxFiles', 'number', '-', 'Max number of files'],
+            ['allowedTypes', 'string[]', '-', 'Accepted types (MIME, image/*, .ext)'],
+            ['blockedTypes', 'string[]', '-', 'Rejected types (same syntax)'],
+            ['validators', 'Validator[]', '-', 'Custom validators (run before upload)'],
+            ['minImageWidth / maxImageWidth', 'number', '-', 'Image width limits in px'],
+            ['minImageHeight / maxImageHeight', 'number', '-', 'Image height limits in px'],
+            ['generatePreview', 'boolean', 'false', 'Create file.preview for images'],
+            ['previewOptions', 'PreviewOptions', '200x200 JPEG 0.8', 'Options for generated previews'],
+            ['chunked', 'boolean', 'false', 'Upload in chunks'],
+            ['chunkSize', 'number', '1048576 (1MB)', 'Chunk size in bytes'],
+            ['parallelChunks', 'number', '1', 'Max chunk requests in flight'],
+            ['retryChunks', 'number', '3', 'Retries per chunk (exponential backoff from 1s)'],
+            ['chunkEndpoint / mergeEndpoint', 'string', 'endpoint', 'URLs for chunk and merge requests'],
+            ['autoUpload', 'boolean', 'false', 'Upload when a file is added'],
+            ['sequential', 'boolean', 'false', 'uploadAll() uploads one file at a time'],
+            ['transformFile', '(file: File) => File | Promise<File>', '-', 'Replace the file before upload (e.g. compress)'],
+            ['transformRequest', '(formData: FormData, file: FileItem) => FormData', '-', 'Modify the multipart body'],
+            ['onAdd', '(file) => void | boolean | Promise<boolean>', '-', 'Return false to reject the file'],
+            ['onRemove / onProgress / onComplete / onError / onReject / onAllComplete', 'function', '-', 'Callbacks, same arguments as the events'],
+          ]}
+        />
 
-        <h3 className="text-xl font-semibold text-white mt-6 mb-3">Uploader Methods</h3>
+        <H3>Uploader Methods</H3>
         <CodeBlock
           code={`interface Uploader {
-  // File management
+  // Add files (addFile throws for a rejected file, addFiles skips it)
   addFile(file: File): FileItem
-  addFiles(files: File[]): FileItem[]
-  removeFile(id: string): void
+  addFiles(files: File[] | FileList): FileItem[]
+
+  // Remove files (aborts running uploads)
+  removeFile(fileId: string): void
   removeAll(): void
-  getFile(id: string): FileItem | undefined
+
+  // Upload
+  upload(fileId?: string): Promise<void>
+  uploadAll(): Promise<void>
+
+  // Control (without fileId: all matching files)
+  pause(fileId?: string): void
+  resume(fileId?: string): void
+  cancel(fileId?: string): void
+  retry(fileId?: string): void
+
+  // Query
+  getFile(fileId: string): FileItem | undefined
   getFiles(): FileItem[]
   getFilesByStatus(status: FileStatus): FileItem[]
 
-  // Upload control
-  upload(id: string): Promise<void>
-  uploadAll(): Promise<void>
-  cancel(id: string): void
-  cancelAll(): void
-  retry(id: string): void
-  retryAll(): void
+  // State
+  isUploading(): boolean
+  isPaused(): boolean
+  getProgress(): OverallProgress
 
-  // Progress
-  getProgress(): UploadProgress
+  // Chunked upload state
+  getState(fileId: string): UploadState | undefined
+  resumeFromState(fileId: string, state: UploadState): void
 
-  // Configuration
-  getConfig(): UploaderConfig
+  // Events (on returns an unsubscribe function)
+  on<E extends UploaderEvent>(event: E, handler: UploaderEventHandler<E>): () => void
+  off<E extends UploaderEvent>(event: E, handler: UploaderEventHandler<E>): void
+
+  // Configuration (setConfig validates and throws for invalid values)
   setConfig(config: Partial<UploaderConfig>): void
-
-  // Events
-  on(event: string, handler: Function): void
-  off(event: string, handler: Function): void
+  getConfig(): UploaderConfig
 
   // Cleanup
   destroy(): void
 }`}
           language="typescript"
         />
-      </section>
+      </Section>
 
       {/* createDropZone */}
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">createDropZone</h2>
-        <p className="text-zinc-400 mb-4">
-          Creates a drop zone for drag and drop uploads.
-        </p>
+      <Section title="createDropZone">
+        <P>Attaches drag and drop and click-to-browse to an element. Creates an uploader with the same config.</P>
         <CodeBlock
-          code={`function createDropZone(
-  element: HTMLElement,
-  config?: DropZoneConfig
-): DropZone`}
+          code={`function createDropZone(element: HTMLElement, config: DropZoneConfig): DropZone`}
           language="typescript"
         />
 
-        <h3 className="text-xl font-semibold text-white mt-6 mb-3">DropZoneConfig</h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-zinc-800">
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Property</th>
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Type</th>
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Default</th>
-              </tr>
-            </thead>
-            <tbody className="text-zinc-400">
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">accept</code></td>
-                <td className="py-3 px-4">string[]</td>
-                <td className="py-3 px-4">['*/*']</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">multiple</code></td>
-                <td className="py-3 px-4">boolean</td>
-                <td className="py-3 px-4">true</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">maxFiles</code></td>
-                <td className="py-3 px-4">number</td>
-                <td className="py-3 px-4">Infinity</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">disabled</code></td>
-                <td className="py-3 px-4">boolean</td>
-                <td className="py-3 px-4">false</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">clickable</code></td>
-                <td className="py-3 px-4">boolean</td>
-                <td className="py-3 px-4">true</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">noKeyboard</code></td>
-                <td className="py-3 px-4">boolean</td>
-                <td className="py-3 px-4">false</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <H3>DropZoneConfig</H3>
+        <P>All <C>UploaderConfig</C> properties, plus:</P>
+        <Table
+          head={['Property', 'Type', 'Default']}
+          rows={[
+            ['multiple', 'boolean', 'true'],
+            ['clickable', 'boolean', 'true'],
+            ['activeClass / acceptClass / rejectClass', 'string', '-'],
+            ['onDragEnter / onDragOver / onDragLeave', '(event: DragEvent) => void', '-'],
+            ['onDrop', '(files: FileItem[], event: DragEvent) => void', '-'],
+          ]}
+        />
 
-        <h3 className="text-xl font-semibold text-white mt-6 mb-3">DropZone Methods</h3>
+        <H3>DropZone Methods</H3>
         <CodeBlock
           code={`interface DropZone {
-  enable(): void
-  disable(): void
+  readonly uploader: Uploader
+
   isDragActive(): boolean
-  open(): void
-  getConfig(): DropZoneConfig
-  setConfig(config: Partial<DropZoneConfig>): void
-  on(event: string, handler: Function): void
-  off(event: string, handler: Function): void
-  destroy(): void
+  isDragAccept(): boolean
+  isDragReject(): boolean
+
+  open(): void    // open the file dialog
+  destroy(): void // remove listeners and destroy the uploader
 }`}
           language="typescript"
         />
-      </section>
+      </Section>
 
-      {/* createValidator */}
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">createValidator</h2>
-        <p className="text-zinc-400 mb-4">
-          Creates a file validator.
-        </p>
+      {/* createUploadQueue */}
+      <Section title="createUploadQueue">
+        <P>
+          Creates a queue that uploads at most <C>concurrent</C> files at a time and retries failed files
+          (<C>retries</C>, with exponential backoff starting at <C>retryDelay</C>). Validation errors and
+          cancellations are not retried.
+        </P>
         <CodeBlock
-          code={`function createValidator(config?: ValidatorConfig): Validator
+          code={`import { createUploadQueue } from '@oxog/filekit'
 
-interface ValidatorConfig {
-  maxFileSize?: number
-  minFileSize?: number
-  allowedTypes?: string[]
-  validators?: CustomValidator[]
+const queue = createUploadQueue({
+  endpoint: '/api/upload',
+  concurrent: 3,     // default 3
+  retries: 3,        // default 3
+  retryDelay: 1000,  // default 1000 ms
+  autoStart: false,  // default false: call start()
+})
+
+queue.on('fileComplete', (file, response) => console.log('Done:', file.name, response))
+queue.on('fileError', (file, error) => console.error(file.name, error.code))
+queue.on('progress', (progress) => console.log(\`\${progress.percentage}%\`))
+queue.on('complete', (files) => console.log(\`\${files.length} file(s) processed\`))
+
+queue.addMany(files)
+queue.start()
+
+// queue.pause(), queue.resume(), queue.clear(), queue.destroy()
+// queue.getQueue(), queue.getPending(), queue.getCompleted(), queue.getFailed()
+// queue.isRunning(), queue.isPaused(), queue.getProgress()`}
+          language="typescript"
+        />
+      </Section>
+
+      {/* Validation */}
+      <Section title="Validation Functions">
+        <CodeBlock
+          code={`function createValidator(config: ValidatorConfig): {
+  validate(file: File, existingFiles?: FileItem[]): Promise<ValidationResult>
+  validateMany(files: File[], existingFiles?: FileItem[]): Promise<BatchValidationResult>
 }
 
-interface Validator {
-  validate(file: File): ValidationResult
-  validateAll(files: File[]): ValidationResult[]
+function validateFileSize(file: File, options: { min?: number; max?: number }): ValidationResult
+function validateFileType(file: File, options: { allowed?: string[]; blocked?: string[] }): ValidationResult
+function validateImageDimensions(
+  file: File,
+  options: { minWidth?: number; minHeight?: number; maxWidth?: number; maxHeight?: number }
+): Promise<ValidationResult>
+
+const validators: {
+  fileName(pattern: RegExp): Validator
+  extension(allowed: string[]): Validator
+  aspectRatio(options: { min?: number; max?: number; exact?: number }): Validator
+  noDuplicates(): Validator
 }
 
 interface ValidationResult {
   valid: boolean
-  file: File
-  errors: ValidationError[]
-}
-
-interface CustomValidator {
-  name: string
-  validate: (file: File) => void | Promise<void>
+  errors: Array<{ code: string; message: string; file: File }>
 }`}
           language="typescript"
         />
-      </section>
-
-      {/* createUploadQueue */}
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">createUploadQueue</h2>
-        <p className="text-zinc-400 mb-4">
-          Creates an upload queue with concurrency control.
-        </p>
-        <CodeBlock
-          code={`function createUploadQueue(config?: QueueConfig): UploadQueue
-
-interface QueueConfig {
-  concurrency?: number  // Default: 3
-  autoStart?: boolean   // Default: true
-}
-
-interface UploadQueue {
-  add(task: () => Promise<void>): void
-  pause(): void
-  resume(): void
-  clear(): void
-  getSize(): number
-  isPaused(): boolean
-}`}
-          language="typescript"
-        />
-      </section>
+      </Section>
 
       {/* Preview functions */}
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Preview Functions</h2>
-
-        <h3 className="text-xl font-semibold text-white mt-6 mb-3">createImagePreview</h3>
+      <Section title="Preview Functions">
+        <H3>createImagePreview / createBlobPreview</H3>
         <CodeBlock
-          code={`function createImagePreview(
-  file: File,
-  options?: PreviewOptions
-): Promise<string>
+          code={`function createImagePreview(file: File, options?: PreviewOptions): Promise<ImagePreviewResult>
+function createBlobPreview(file: File): ImagePreviewResult
 
 interface PreviewOptions {
-  maxWidth?: number   // Default: 800
-  maxHeight?: number  // Default: 800
-  quality?: number    // Default: 0.8
-  type?: string       // Default: 'image/jpeg'
+  maxWidth?: number   // default 200
+  maxHeight?: number  // default 200
+  quality?: number    // default 0.8
+  type?: 'image/jpeg' | 'image/png' | 'image/webp' // default 'image/jpeg'
+}
+
+interface ImagePreviewResult {
+  url: string
+  width: number
+  height: number
+  revoke: () => void
 }`}
           language="typescript"
         />
 
-        <h3 className="text-xl font-semibold text-white mt-6 mb-3">getImageDimensions</h3>
+        <H3>getImageDimensions / calculateFitDimensions</H3>
         <CodeBlock
-          code={`function getImageDimensions(
-  file: File
-): Promise<{ width: number; height: number }>`}
+          code={`function getImageDimensions(file: File): Promise<{ width: number; height: number }>
+function calculateFitDimensions(
+  width: number,
+  height: number,
+  maxWidth: number,
+  maxHeight: number
+): { width: number; height: number }`}
           language="typescript"
         />
 
-        <h3 className="text-xl font-semibold text-white mt-6 mb-3">compressImage</h3>
+        <H3>compressImage</H3>
         <CodeBlock
-          code={`function compressImage(
-  file: File,
-  options?: CompressOptions
-): Promise<File>
+          code={`function compressImage(file: File, options?: CompressOptions): Promise<File>
 
 interface CompressOptions {
-  maxWidth?: number
-  maxHeight?: number
-  quality?: number
-  type?: string
+  maxWidth?: number   // default 1920
+  maxHeight?: number  // default 1080
+  quality?: number    // default 0.8
+  type?: 'image/jpeg' | 'image/png' | 'image/webp' // default 'image/jpeg'
 }`}
           language="typescript"
         />
-      </section>
+      </Section>
 
       {/* Utility functions */}
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Utility Functions</h2>
+      <Section title="Utility Functions">
         <CodeBlock
-          code={`// File type checks
+          code={`// Size formatting
+function formatFileSize(bytes: number): string        // 1536 -> '1.50 KB'
+function parseFileSize(size: string): number          // '5MB' -> 5242880 (NaN if invalid)
+function formatSpeed(bytesPerSecond: number): string  // 1048576 -> '1.00 MB/s'
+function formatTime(seconds: number): string          // 65 -> '1:05'
+
+// File type checks
 function isImage(file: File): boolean
 function isVideo(file: File): boolean
+function isAudio(file: File): boolean
+function isPDF(file: File): boolean
+function getFileExtension(file: File | string): string // 'photo.JPG' -> 'jpg'
+function getFileCategory(file: File): FileCategory     // 'image' | 'video' | 'audio' | 'document' | 'archive' | 'other'
+
+// MIME types and accept patterns
+function getMimeType(extension: string): string
+function getExtensionFromMime(mime: string): string
 function matchesMimePattern(type: string, pattern: string): boolean
-
-// File info
-function getFileExtension(filename: string): string
-function getFileCategory(file: File): 'image' | 'video' | 'audio' | 'document' | 'other'
-function getMimeType(filename: string): string
-
-// Size formatting
-function formatFileSize(bytes: number): string
-function parseFileSize(size: string): number
+function matchesFileType(file: { name: string; type: string }, pattern: string): boolean
+function matchesAnyFileType(file: { name: string; type: string }, patterns: string[] | string): boolean
 
 // File reading
 function readAsDataURL(file: File): Promise<string>
 function readAsText(file: File, encoding?: string): Promise<string>
-function readAsArrayBuffer(file: File): Promise<ArrayBuffer>`}
+function readAsArrayBuffer(file: Blob): Promise<ArrayBuffer>
+function readAsJSON<T = unknown>(file: File): Promise<T>
+
+// Errors
+function isUploadError(error: unknown): error is UploadError
+function createUploadError(code: UploadErrorCode, message: string, file?: FileItem, response?: unknown, statusCode?: number): UploadError
+// ...plus createFileTooLargeError, createNetworkError, createServerError and the other create*Error helpers`}
           language="typescript"
         />
-      </section>
+      </Section>
 
       {/* Types */}
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Types</h2>
+      <Section title="Types">
         <CodeBlock
-          code={`type FileStatus = 'pending' | 'uploading' | 'completed' | 'error' | 'cancelled'
+          code={`type FileStatus =
+  | 'pending' | 'validating' | 'ready' | 'uploading' | 'processing'
+  | 'completed' | 'error' | 'cancelled' | 'paused'
 
 interface FileItem {
-  id: string
-  file: File
-  name: string
+  readonly id: string
+  readonly file: File
+  readonly name: string
+  readonly size: number
+  readonly type: string
   status: FileStatus
-  progress: number
+  progress: number      // 0-100 (100 only when completed)
   uploadedBytes: number
-  speed: number
-  remainingTime: number
+  width?: number
+  height?: number
+  preview?: string
+  chunks?: ChunkInfo[]
+  currentChunk?: number
+  totalChunks?: number
   response?: unknown
-  error?: FileKitError
+  error?: UploadError
   metadata: Record<string, unknown>
+  readonly addedAt: Date
+  startedAt?: Date
+  completedAt?: Date
 }
 
 interface UploadProgress {
+  file: FileItem
+  loaded: number
+  total: number
+  percentage: number
+  speed: number         // bytes per second
+  remainingTime: number // seconds
+  currentChunk?: number
+  totalChunks?: number
+}
+
+interface OverallProgress {
   totalFiles: number
   completedFiles: number
+  failedFiles: number
   totalBytes: number
   uploadedBytes: number
   percentage: number
+  speed: number
+  remainingTime: number
 }
 
-interface ChunkInfo {
-  index: number
-  total: number
-  start: number
-  end: number
-  size: number
-  blob: Blob
+interface UploadError extends Error {
+  code: UploadErrorCode
+  file?: FileItem
+  response?: unknown
+  statusCode?: number
 }
 
-interface FileKitError extends Error {
-  code: string
-  details?: Record<string, unknown>
+interface UploadState {
+  fileId: string
+  fileName: string
+  fileSize: number
+  uploadedBytes: number
+  chunks: ChunkInfo[]
+  metadata: Record<string, unknown>
+}
+
+interface Validator {
+  name: string
+  validate: (file: File, existingFiles: FileItem[]) => void | Promise<void>
 }`}
           language="typescript"
         />
-      </section>
+      </Section>
 
       {/* Events */}
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Events</h2>
+      <Section title="Events">
+        <H3>Uploader Events</H3>
+        <Table
+          head={['Event', 'Arguments']}
+          rows={[
+            ['add', '(file: FileItem)'],
+            ['reject', '(file: File, error: UploadError)'],
+            ['remove', '(file: FileItem)'],
+            ['start', '(file: FileItem)'],
+            ['progress', '(progress: UploadProgress)'],
+            ['chunkComplete', '(file: FileItem, chunkIndex: number, totalChunks: number)'],
+            ['complete', '(file: FileItem, response: unknown)'],
+            ['error', '(file: FileItem, error: UploadError)'],
+            ['pause', '(file: FileItem)'],
+            ['resume', '(file: FileItem)'],
+            ['cancel', '(file: FileItem)'],
+            ['allComplete', '(files: FileItem[]) - the completed files'],
+          ]}
+        />
 
-        <h3 className="text-xl font-semibold text-white mt-6 mb-3">Uploader Events</h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-zinc-800">
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Event</th>
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Arguments</th>
-              </tr>
-            </thead>
-            <tbody className="text-zinc-400">
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">add</code></td>
-                <td className="py-3 px-4">(file: FileItem)</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">remove</code></td>
-                <td className="py-3 px-4">(file: FileItem)</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">start</code></td>
-                <td className="py-3 px-4">(file: FileItem)</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">progress</code></td>
-                <td className="py-3 px-4">(file: FileItem)</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">complete</code></td>
-                <td className="py-3 px-4">(file: FileItem)</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">error</code></td>
-                <td className="py-3 px-4">(file: FileItem, error: FileKitError)</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">cancel</code></td>
-                <td className="py-3 px-4">(file: FileItem)</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">allComplete</code></td>
-                <td className="py-3 px-4">()</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <h3 className="text-xl font-semibold text-white mt-6 mb-3">DropZone Events</h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-zinc-800">
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Event</th>
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Arguments</th>
-              </tr>
-            </thead>
-            <tbody className="text-zinc-400">
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">drop</code></td>
-                <td className="py-3 px-4">(files: File[])</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">dragenter</code></td>
-                <td className="py-3 px-4">()</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">dragleave</code></td>
-                <td className="py-3 px-4">()</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">dragover</code></td>
-                <td className="py-3 px-4">(event: DragEvent)</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">error</code></td>
-                <td className="py-3 px-4">(error: FileKitError)</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+        <H3>Queue Events</H3>
+        <Table
+          head={['Event', 'Arguments']}
+          rows={[
+            ['start / pause / resume', '()'],
+            ['progress', '(progress: OverallProgress)'],
+            ['fileStart', '(file: FileItem)'],
+            ['fileComplete', '(file: FileItem, response: unknown)'],
+            ['fileError', '(file: FileItem, error: UploadError)'],
+            ['complete', '(files: FileItem[])'],
+          ]}
+        />
+      </Section>
 
       {/* Error codes */}
-      <section>
-        <h2 className="text-2xl font-semibold text-white mb-4">Error Codes</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-zinc-800">
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Code</th>
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Description</th>
-              </tr>
-            </thead>
-            <tbody className="text-zinc-400">
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">FILE_TOO_LARGE</code></td>
-                <td className="py-3 px-4">File exceeds max size</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">FILE_TOO_SMALL</code></td>
-                <td className="py-3 px-4">File below min size</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">INVALID_TYPE</code></td>
-                <td className="py-3 px-4">File type not allowed</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">MAX_FILES_EXCEEDED</code></td>
-                <td className="py-3 px-4">Max files limit reached</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">UPLOAD_ABORTED</code></td>
-                <td className="py-3 px-4">Upload was cancelled</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">NETWORK_ERROR</code></td>
-                <td className="py-3 px-4">Network request failed</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">SERVER_ERROR</code></td>
-                <td className="py-3 px-4">Server returned error</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">TIMEOUT</code></td>
-                <td className="py-3 px-4">Request timed out</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">VALIDATION_ERROR</code></td>
-                <td className="py-3 px-4">Custom validation failed</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
+      <Section title="Error Codes">
+        <Table
+          head={['Code', 'Description']}
+          rows={[
+            ['FILE_TOO_LARGE', 'File exceeds maxFileSize'],
+            ['FILE_TOO_SMALL', 'File is below minFileSize'],
+            ['INVALID_TYPE', 'File type not allowed (or blocked)'],
+            ['MAX_FILES_EXCEEDED', 'maxFiles reached'],
+            ['INVALID_DIMENSIONS', 'Image dimensions outside the limits'],
+            ['VALIDATION_FAILED', 'A validator or onAdd rejected the file'],
+            ['NETWORK_ERROR', 'Network request failed'],
+            ['SERVER_ERROR', 'Server answered with a non-2xx status (statusCode and response are set)'],
+            ['TIMEOUT', 'Request exceeded timeout'],
+            ['CANCELLED', 'Upload was aborted'],
+            ['CHUNK_FAILED', 'A chunk still failed after retryChunks retries'],
+            ['UNKNOWN', 'Any other error (e.g. a throwing endpoint/headers function)'],
+          ]}
+        />
+      </Section>
+    </Page>
   )
 }

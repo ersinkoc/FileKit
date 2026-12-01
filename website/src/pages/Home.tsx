@@ -10,12 +10,12 @@ const features = [
   {
     icon: Package,
     title: 'Zero Dependencies',
-    description: 'No external runtime dependencies. Pure TypeScript that works everywhere.',
+    description: 'No runtime dependencies. Written in TypeScript, ships ESM and CommonJS builds.',
   },
   {
     icon: Zap,
-    title: 'Blazing Fast',
-    description: 'Chunked uploads, parallel transfers, and smart retry mechanisms.',
+    title: 'Parallel Chunks',
+    description: 'Chunked uploads with a configurable number of parallel chunk requests.',
   },
   {
     icon: Shield,
@@ -30,12 +30,12 @@ const features = [
   {
     icon: Layers,
     title: 'Chunked Uploads',
-    description: 'Split large files into chunks with pause, resume, and retry.',
+    description: 'Split large files into chunks with pause, resume, and resumable state.',
   },
   {
     icon: RefreshCw,
     title: 'Auto Retry',
-    description: 'Automatic retry with exponential backoff on failures.',
+    description: 'Failed chunks are retried with exponential backoff; queues retry whole files.',
   },
 ]
 
@@ -54,17 +54,17 @@ uploader.on('progress', ({ file, percentage }) => {
 })
 
 uploader.on('complete', (file, response) => {
-  console.log('Uploaded:', file.name)
+  console.log('Uploaded:', file.name, response)
 })
 
 // Add files and upload
 uploader.addFiles(files)
-uploader.uploadAll()`
+await uploader.uploadAll()`
 
 const reactCode = `import { DropZone, useUploader } from '@oxog/filekit/react'
 
 function FileUpload() {
-  const { files, uploadAll, progress } = useUploader({
+  const { files, addFiles, uploadAll, progress } = useUploader({
     endpoint: '/api/upload',
     maxFileSize: 10 * 1024 * 1024,
   })
@@ -72,6 +72,7 @@ function FileUpload() {
   return (
     <div>
       <DropZone
+        onDrop={addFiles}
         className="border-2 border-dashed p-8"
         activeClassName="border-violet-500 bg-violet-50"
       >
@@ -86,7 +87,7 @@ function FileUpload() {
         ))}
       </ul>
 
-      <button onClick={uploadAll}>
+      <button onClick={() => uploadAll()}>
         Upload ({progress.percentage}%)
       </button>
     </div>
@@ -152,7 +153,7 @@ export default function Home() {
                 'text-sm font-medium',
                 theme === 'dark' ? 'text-violet-300' : 'text-violet-600'
               )}>
-                v1.0 just released
+                v1.1.0 released
               </span>
             </motion.div>
 
@@ -222,10 +223,10 @@ export default function Home() {
               className="grid grid-cols-2 sm:grid-cols-4 gap-8 max-w-3xl mx-auto"
             >
               {[
-                { label: 'Bundle Size', value: '< 4KB', sublabel: 'gzipped' },
+                { label: 'Core Bundle', value: '~12.6KB', sublabel: 'min + gzip (ESM)' },
                 { label: 'Dependencies', value: '0', sublabel: 'zero runtime' },
-                { label: 'TypeScript', value: '100%', sublabel: 'type coverage' },
-                { label: 'Test Coverage', value: '95%+', sublabel: '379 tests' },
+                { label: 'TypeScript', value: 'Strict', sublabel: 'typed API' },
+                { label: 'Line Coverage', value: '95%+', sublabel: '436 tests' },
               ].map((stat, i) => (
                 <motion.div
                   key={stat.label}
@@ -291,7 +292,7 @@ export default function Home() {
               'text-lg max-w-2xl mx-auto',
               theme === 'dark' ? 'text-zinc-400' : 'text-zinc-600'
             )}>
-              Experience FileKit right in your browser. Drag files, see progress, and watch the magic happen.
+              The real FileKit uploader, running in your browser. Uploads go to an in-page demo endpoint, so your files never leave your machine.
             </p>
           </div>
 
@@ -476,7 +477,7 @@ export default function Home() {
                 <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
               </Link>
               <a
-                href="https://github.com/ersinkoc/filekit"
+                href="https://github.com/ersinkoc/FileKit"
                 target="_blank"
                 rel="noopener noreferrer"
                 className={clsx(

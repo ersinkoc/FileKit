@@ -1,412 +1,269 @@
 import CodeBlock from '../../components/CodeBlock'
+import { Page, Section, P, C, Table, Bullets } from '../../components/DocsUI'
 
 export default function ChunkedUpload() {
   return (
-    <div className="prose prose-invert max-w-none">
-      <h1 className="text-3xl font-bold text-white mb-4">Chunked Upload</h1>
-      <p className="text-zinc-400 text-lg mb-8">
-        Upload large files in chunks for better reliability and resumability.
-      </p>
+    <Page title="Chunked Upload" intro="Upload large files in chunks, with parallel requests, per-chunk retries, pause/resume and resumable state.">
+      <Section title="Why Chunked Uploads?">
+        <P>Chunked uploads split a file into smaller requests:</P>
+        <Bullets>
+          <li><strong>Reliability</strong> - if a chunk fails, only that chunk is retried</li>
+          <li><strong>Resumability</strong> - uploaded chunks are remembered, so a paused, failed or saved upload continues with the missing chunks</li>
+          <li><strong>Memory</strong> - each request only references a slice of the file (<C>File.slice</C>); the file is never read into memory as a whole</li>
+          <li><strong>Request limits</strong> - each request stays below server body-size and timeout limits</li>
+        </Bullets>
+      </Section>
 
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Why Chunked Uploads?</h2>
-        <p className="text-zinc-400 mb-4">
-          Chunked uploads break large files into smaller pieces, providing several benefits:
-        </p>
-        <ul className="list-disc list-inside text-zinc-400 space-y-2">
-          <li><strong>Reliability</strong> - If a chunk fails, only that chunk needs to be retried</li>
-          <li><strong>Resumability</strong> - Resume interrupted uploads from where they left off</li>
-          <li><strong>Progress</strong> - More accurate progress tracking for large files</li>
-          <li><strong>Memory</strong> - Lower memory usage by not loading entire file at once</li>
-          <li><strong>Timeouts</strong> - Avoid server timeout issues with large files</li>
-        </ul>
-      </section>
-
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Basic Usage</h2>
-        <p className="text-zinc-400 mb-4">
-          Enable chunked uploads in the uploader configuration:
-        </p>
+      <Section title="Basic Usage">
+        <P>Set <C>chunked: true</C>. Every file added to this uploader is then sent in chunks:</P>
         <CodeBlock
           code={`import { createUploader } from '@oxog/filekit'
 
 const uploader = createUploader({
   endpoint: '/api/upload',
-  chunked: {
-    enabled: true,
-    chunkSize: 5 * 1024 * 1024, // 5MB chunks
-  },
+  chunked: true,
+  chunkSize: 5 * 1024 * 1024, // 5MB chunks
 })
 
-// Large files will automatically be uploaded in chunks
-uploader.addFile(largeFile) // e.g., 100MB video
-await uploader.uploadAll()`}
+const item = uploader.addFile(largeFile)
+await uploader.upload(item.id)`}
           language="typescript"
           filename="basic.ts"
         />
-      </section>
+      </Section>
 
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Configuration Options</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-zinc-800">
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Option</th>
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Type</th>
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Default</th>
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Description</th>
-              </tr>
-            </thead>
-            <tbody className="text-zinc-400">
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">enabled</code></td>
-                <td className="py-3 px-4">boolean</td>
-                <td className="py-3 px-4">false</td>
-                <td className="py-3 px-4">Enable chunked uploads</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">chunkSize</code></td>
-                <td className="py-3 px-4">number</td>
-                <td className="py-3 px-4">5MB</td>
-                <td className="py-3 px-4">Size of each chunk in bytes</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">parallel</code></td>
-                <td className="py-3 px-4">number</td>
-                <td className="py-3 px-4">3</td>
-                <td className="py-3 px-4">Number of chunks to upload in parallel</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">retries</code></td>
-                <td className="py-3 px-4">number</td>
-                <td className="py-3 px-4">3</td>
-                <td className="py-3 px-4">Retry attempts per chunk</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">minSize</code></td>
-                <td className="py-3 px-4">number</td>
-                <td className="py-3 px-4">10MB</td>
-                <td className="py-3 px-4">Minimum file size to use chunking</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <Section title="Configuration Options">
+        <P>Chunking is configured with top-level uploader options:</P>
+        <Table
+          head={['Option', 'Type', 'Default', 'Description']}
+          rows={[
+            ['chunked', 'boolean', 'false', 'Upload files in chunks'],
+            ['chunkSize', 'number', '1MB (1048576)', 'Size of each chunk in bytes'],
+            ['parallelChunks', 'number', '1', 'Maximum number of chunk requests in flight at the same time'],
+            ['retryChunks', 'number', '3', 'Retries per chunk, with exponential backoff (1s, 2s, 4s, ...)'],
+            ['chunkEndpoint', 'string', 'endpoint', 'URL for chunk requests'],
+            ['mergeEndpoint', 'string', 'endpoint', 'URL for the final merge request'],
+          ]}
+        />
+        <P>
+          <C>fieldName</C>, <C>method</C>, <C>headers</C>, <C>withCredentials</C>, <C>timeout</C> (per
+          request) and <C>transformRequest</C> apply to chunk requests as well.
+        </P>
+      </Section>
 
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Advanced Configuration</h2>
+      <Section title="Advanced Configuration">
         <CodeBlock
           code={`import { createUploader } from '@oxog/filekit'
 
 const uploader = createUploader({
   endpoint: '/api/upload',
-  chunked: {
-    enabled: true,
-    chunkSize: 10 * 1024 * 1024, // 10MB chunks
-    parallel: 5, // Upload 5 chunks at once
-    retries: 5, // Retry each chunk up to 5 times
-    minSize: 20 * 1024 * 1024, // Only chunk files > 20MB
-  },
-})
-
-// Files smaller than minSize will upload normally
-uploader.addFile(smallFile) // < 20MB, normal upload
-
-// Files larger than minSize will be chunked
-uploader.addFile(largeFile) // > 20MB, chunked upload`}
+  chunked: true,
+  chunkSize: 10 * 1024 * 1024, // 10MB
+  parallelChunks: 3,           // up to 3 chunk requests at once
+  retryChunks: 5,              // retry each chunk up to 5 times
+  chunkEndpoint: '/api/upload/chunk',
+  mergeEndpoint: '/api/upload/complete',
+  timeout: 60_000,             // per request
+  headers: { Authorization: 'Bearer <token>' },
+})`}
           language="typescript"
           filename="advanced.ts"
         />
-      </section>
+        <P>
+          To chunk only large files, use two uploaders (or call <C>setConfig({'{'} chunked {'}'})</C> before
+          uploading); there is no size threshold option.
+        </P>
+      </Section>
 
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Chunk Events</h2>
-        <p className="text-zinc-400 mb-4">
-          Listen to chunk-specific events:
-        </p>
+      <Section title="Chunk Events">
+        <P>
+          <C>chunkComplete</C> fires after each successful chunk. <C>progress</C> is updated per completed
+          chunk and includes <C>currentChunk</C> (chunks done) and <C>totalChunks</C>:
+        </P>
         <CodeBlock
-          code={`import { createUploader } from '@oxog/filekit'
-
-const uploader = createUploader({
-  endpoint: '/api/upload',
-  chunked: { enabled: true },
+          code={`uploader.on('chunkComplete', (file, chunkIndex, totalChunks) => {
+  console.log(\`\${file.name}: chunk \${chunkIndex + 1}/\${totalChunks} uploaded\`)
 })
 
-// Chunk upload started
-uploader.on('chunkStart', (file, chunkInfo) => {
-  console.log(\`Starting chunk \${chunkInfo.index + 1}/\${chunkInfo.total}\`)
-  console.log(\`Chunk size: \${chunkInfo.size} bytes\`)
+uploader.on('progress', ({ file, percentage, currentChunk, totalChunks }) => {
+  console.log(\`\${file.name}: \${percentage}% (\${currentChunk}/\${totalChunks} chunks)\`)
 })
 
-// Chunk upload progress
-uploader.on('chunkProgress', (file, chunkInfo, progress) => {
-  console.log(\`Chunk \${chunkInfo.index + 1}: \${progress}%\`)
-})
-
-// Chunk upload completed
-uploader.on('chunkComplete', (file, chunkInfo, response) => {
-  console.log(\`Chunk \${chunkInfo.index + 1} complete\`)
-  console.log(\`Response:\`, response)
-})
-
-// Chunk upload failed
-uploader.on('chunkError', (file, chunkInfo, error) => {
-  console.error(\`Chunk \${chunkInfo.index + 1} failed:\`, error.message)
-})
-
-// Chunk retry
-uploader.on('chunkRetry', (file, chunkInfo, attempt) => {
-  console.log(\`Retrying chunk \${chunkInfo.index + 1}, attempt \${attempt}\`)
+uploader.on('error', (file, error) => {
+  // A chunk that still fails after retryChunks retries fails the upload
+  // with code CHUNK_FAILED (statusCode is set for HTTP errors)
+  console.error(file.name, error.code, error.statusCode, error.message)
 })`}
           language="typescript"
           filename="events.ts"
         />
-      </section>
+      </Section>
 
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Chunk Info Object</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-zinc-800">
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Property</th>
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Type</th>
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Description</th>
-              </tr>
-            </thead>
-            <tbody className="text-zinc-400">
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">index</code></td>
-                <td className="py-3 px-4">number</td>
-                <td className="py-3 px-4">Zero-based chunk index</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">total</code></td>
-                <td className="py-3 px-4">number</td>
-                <td className="py-3 px-4">Total number of chunks</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">start</code></td>
-                <td className="py-3 px-4">number</td>
-                <td className="py-3 px-4">Start byte position in file</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">end</code></td>
-                <td className="py-3 px-4">number</td>
-                <td className="py-3 px-4">End byte position in file</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">size</code></td>
-                <td className="py-3 px-4">number</td>
-                <td className="py-3 px-4">Size of this chunk in bytes</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">blob</code></td>
-                <td className="py-3 px-4">Blob</td>
-                <td className="py-3 px-4">The chunk data</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <Section title="Chunk Info Object">
+        <P>The chunk layout is available as <C>file.chunks</C>:</P>
+        <Table
+          head={['Property', 'Type', 'Description']}
+          rows={[
+            ['index', 'number', 'Zero-based chunk index'],
+            ['start', 'number', 'Start byte offset in the file'],
+            ['end', 'number', 'End byte offset (exclusive)'],
+            ['size', 'number', 'Size of this chunk in bytes'],
+            ['uploaded', 'boolean', 'Whether the chunk was uploaded successfully'],
+            ['retries', 'number', 'Number of retries so far'],
+          ]}
+        />
+      </Section>
 
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Server-Side Implementation</h2>
-        <p className="text-zinc-400 mb-4">
-          Your server needs to handle chunked uploads. FileKit sends these headers with each chunk:
-        </p>
-        <div className="overflow-x-auto mb-4">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-zinc-800">
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Header</th>
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Description</th>
-              </tr>
-            </thead>
-            <tbody className="text-zinc-400">
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">X-Chunk-Index</code></td>
-                <td className="py-3 px-4">Current chunk index (0-based)</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">X-Chunk-Total</code></td>
-                <td className="py-3 px-4">Total number of chunks</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">X-File-Id</code></td>
-                <td className="py-3 px-4">Unique file identifier for assembly</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">X-File-Name</code></td>
-                <td className="py-3 px-4">Original file name</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">X-File-Size</code></td>
-                <td className="py-3 px-4">Total file size in bytes</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+      <Section title="Wire Format">
+        <P>
+          Each chunk is a <C>multipart/form-data</C> request (default method <C>POST</C>) to{' '}
+          <C>chunkEndpoint</C> with these fields:
+        </P>
+        <Table
+          head={['Field', 'Description']}
+          rows={[
+            ['file', 'The chunk bytes (field name = fieldName option, file name = original name)'],
+            ['chunkIndex', 'Chunk index (0-based)'],
+            ['totalChunks', 'Total number of chunks'],
+            ['chunkOffset', 'Byte offset of the chunk in the file'],
+            ['fileId', 'Upload identifier (the same for all chunks of a file)'],
+            ['fileName', 'Original file name'],
+            ['fileSize', 'Total file size in bytes'],
+          ]}
+        />
+        <P>
+          Chunks can arrive in any order when <C>parallelChunks</C> is above 1. A zero-byte file is sent as
+          one empty chunk. After all chunks succeeded, FileKit sends a <C>POST</C> to{' '}
+          <C>mergeEndpoint</C> with a JSON body{' '}
+          <C>{'{ fileId, fileName, totalChunks, fileSize, metadata }'}</C>. The merge response (JSON, text or
+          empty) becomes the file's <C>response</C>.
+        </P>
+      </Section>
 
-        <p className="text-zinc-400 mb-4">
-          Example Node.js server implementation:
-        </p>
+      <Section title="Server-Side Implementation">
+        <P>
+          An example Express server (using <C>multer</C> for the multipart parsing) that writes each chunk
+          at its offset and finishes the file on merge:
+        </P>
         <CodeBlock
-          code={`// Express.js example
-import express from 'express'
+          code={`import express from 'express'
 import multer from 'multer'
-import fs from 'fs'
-import path from 'path'
+import { open, rename, stat, mkdir } from 'node:fs/promises'
+import path from 'node:path'
 
 const app = express()
-const upload = multer({ dest: 'temp/' })
+const upload = multer({ storage: multer.memoryStorage() })
+const UPLOAD_DIR = path.resolve('uploads')
+await mkdir(UPLOAD_DIR, { recursive: true })
 
-// Store chunk status in memory (use Redis in production)
-const uploadStatus = new Map()
+// fileId comes from the client: never use it in a path unchecked
+const partPath = (fileId: string) => {
+  if (!/^[\\w-]+$/.test(fileId)) throw new Error('invalid fileId')
+  return path.join(UPLOAD_DIR, \`\${fileId}.part\`)
+}
 
-app.post('/api/upload', upload.single('file'), async (req, res) => {
-  const chunkIndex = parseInt(req.headers['x-chunk-index'])
-  const chunkTotal = parseInt(req.headers['x-chunk-total'])
-  const fileId = req.headers['x-file-id']
-  const fileName = req.headers['x-file-name']
-  const fileSize = parseInt(req.headers['x-file-size'])
-
-  // Check if this is a chunked upload
-  if (chunkIndex !== undefined && chunkTotal > 1) {
-    // Initialize status for new uploads
-    if (!uploadStatus.has(fileId)) {
-      uploadStatus.set(fileId, {
-        fileName,
-        fileSize,
-        totalChunks: chunkTotal,
-        receivedChunks: new Set(),
-        tempDir: path.join('temp', fileId),
-      })
-      fs.mkdirSync(path.join('temp', fileId), { recursive: true })
+// Chunk requests (multipart/form-data)
+app.post('/api/upload/chunk', upload.single('file'), async (req, res) => {
+  try {
+    const { fileId, chunkOffset } = req.body as Record<string, string>
+    const offset = Number(chunkOffset)
+    if (!req.file || !Number.isInteger(offset) || offset < 0) {
+      res.status(400).json({ error: 'bad chunk' })
+      return
     }
-
-    const status = uploadStatus.get(fileId)
-
-    // Save chunk to temp directory
-    const chunkPath = path.join(status.tempDir, \`chunk-\${chunkIndex}\`)
-    fs.renameSync(req.file.path, chunkPath)
-    status.receivedChunks.add(chunkIndex)
-
-    // Check if all chunks received
-    if (status.receivedChunks.size === chunkTotal) {
-      // Assemble chunks
-      const finalPath = path.join('uploads', fileName)
-      const writeStream = fs.createWriteStream(finalPath)
-
-      for (let i = 0; i < chunkTotal; i++) {
-        const chunkPath = path.join(status.tempDir, \`chunk-\${i}\`)
-        const chunkData = fs.readFileSync(chunkPath)
-        writeStream.write(chunkData)
-        fs.unlinkSync(chunkPath)
-      }
-
-      writeStream.end()
-      fs.rmdirSync(status.tempDir)
-      uploadStatus.delete(fileId)
-
-      return res.json({
-        success: true,
-        complete: true,
-        path: finalPath,
-      })
+    const file = partPath(fileId)
+    await (await open(file, 'a')).close() // create the file if it is missing
+    const handle = await open(file, 'r+')
+    try {
+      await handle.write(req.file.buffer, 0, req.file.size, offset)
+    } finally {
+      await handle.close()
     }
-
-    return res.json({
-      success: true,
-      complete: false,
-      received: status.receivedChunks.size,
-      total: chunkTotal,
-    })
+    res.json({ ok: true })
+  } catch {
+    res.status(400).json({ error: 'bad chunk' })
   }
+})
 
-  // Non-chunked upload
-  const finalPath = path.join('uploads', req.file.originalname)
-  fs.renameSync(req.file.path, finalPath)
+// Merge request (JSON)
+app.post('/api/upload/complete', express.json(), async (req, res) => {
+  try {
+    const { fileId, fileName, fileSize } = req.body as {
+      fileId: string
+      fileName: string
+      fileSize: number
+    }
+    const { size } = await stat(partPath(fileId))
+    if (size !== fileSize) {
+      res.status(409).json({ error: \`expected \${fileSize} bytes, got \${size}\` })
+      return
+    }
+    const finalName = \`\${fileId}-\${path.basename(fileName)}\`
+    await rename(partPath(fileId), path.join(UPLOAD_DIR, finalName))
+    res.json({ ok: true, file: finalName, size })
+  } catch {
+    res.status(400).json({ error: 'merge failed' })
+  }
+})
 
-  res.json({
-    success: true,
-    path: finalPath,
-  })
-})`}
+app.listen(3000)`}
           language="typescript"
           filename="server.ts"
           showLineNumbers
         />
-      </section>
+      </Section>
 
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Resumable Uploads</h2>
-        <p className="text-zinc-400 mb-4">
-          Implement resumable uploads by tracking completed chunks:
-        </p>
+      <Section title="Resumable Uploads">
+        <P>
+          Within a page session, <C>pause()</C>/<C>resume()</C> and <C>retry()</C> after an error continue
+          with the missing chunks. To resume after a page reload, save <C>getState()</C> and restore it
+          with <C>resumeFromState()</C> on the re-selected file; the next <C>upload()</C> only sends the
+          chunks that are not marked as uploaded, using the saved <C>fileId</C>:
+        </P>
         <CodeBlock
-          code={`import { createUploader } from '@oxog/filekit'
+          code={`import { createUploader, type UploadState } from '@oxog/filekit'
 
 const uploader = createUploader({
   endpoint: '/api/upload',
-  chunked: {
-    enabled: true,
-    chunkSize: 5 * 1024 * 1024,
-  },
-  // Custom endpoint to check upload status
-  resumeEndpoint: '/api/upload/status',
+  chunked: true,
+  chunkSize: 5 * 1024 * 1024,
 })
 
-// Before uploading, check for existing progress
-uploader.on('beforeUpload', async (file) => {
-  const response = await fetch(\`/api/upload/status?fileId=\${file.id}\`)
-  const status = await response.json()
-
-  if (status.exists) {
-    // Set completed chunks to skip them
-    file.completedChunks = status.completedChunks
-    console.log(\`Resuming from chunk \${status.completedChunks.length}\`)
+// Save the state after every chunk
+uploader.on('chunkComplete', (file) => {
+  const state = uploader.getState(file.id)
+  if (state) {
+    localStorage.setItem(\`upload:\${file.name}:\${file.size}\`, JSON.stringify(state))
   }
-})
-
-// Track completed chunks locally for resume
-const completedChunks = new Map()
-
-uploader.on('chunkComplete', (file, chunkInfo) => {
-  if (!completedChunks.has(file.id)) {
-    completedChunks.set(file.id, [])
-  }
-  completedChunks.get(file.id).push(chunkInfo.index)
-
-  // Persist to localStorage for page refresh resume
-  localStorage.setItem(
-    \`upload_progress_\${file.id}\`,
-    JSON.stringify(completedChunks.get(file.id))
-  )
 })
 
 uploader.on('complete', (file) => {
-  // Clean up stored progress
-  localStorage.removeItem(\`upload_progress_\${file.id}\`)
-  completedChunks.delete(file.id)
-})`}
+  localStorage.removeItem(\`upload:\${file.name}:\${file.size}\`)
+})
+
+// Later (e.g. after a reload): the user selects the same file again
+async function uploadWithResume(selected: File) {
+  const item = uploader.addFile(selected)
+  const saved = localStorage.getItem(\`upload:\${selected.name}:\${selected.size}\`)
+  if (saved) {
+    // Throws if the state does not match the file (size / chunk layout)
+    uploader.resumeFromState(item.id, JSON.parse(saved) as UploadState)
+  }
+  await uploader.upload(item.id) // only missing chunks are sent
+}`}
           language="typescript"
           filename="resumable.ts"
         />
-      </section>
+      </Section>
 
-      <section>
-        <h2 className="text-2xl font-semibold text-white mb-4">Best Practices</h2>
-        <ul className="list-disc list-inside text-zinc-400 space-y-2">
-          <li><strong>Chunk Size</strong> - Use 5-10MB chunks. Smaller chunks mean more requests, larger chunks mean longer retry times.</li>
-          <li><strong>Parallel Uploads</strong> - 3-5 parallel chunks is usually optimal. More can overwhelm the server.</li>
-          <li><strong>Retries</strong> - Always enable retries for chunked uploads. Network issues are more likely with large files.</li>
-          <li><strong>Server Timeout</strong> - Ensure your server timeout is longer than chunk upload time.</li>
-          <li><strong>File ID</strong> - Use a consistent file ID (e.g., hash of file content) for resumability.</li>
-          <li><strong>Cleanup</strong> - Implement server-side cleanup for incomplete uploads older than 24 hours.</li>
-        </ul>
-      </section>
-    </div>
+      <Section title="Best Practices">
+        <Bullets>
+          <li><strong>Chunk size</strong> - stay below your server's request body limit; smaller chunks mean more requests, larger chunks mean more data to re-send on a retry.</li>
+          <li><strong>Parallel chunks</strong> - the default is 1; a few parallel requests can improve throughput, but your server must accept chunks in any order (use <C>chunkOffset</C>).</li>
+          <li><strong>Validate on the server</strong> - treat <C>fileId</C> and <C>fileName</C> as untrusted input and check the final size in the merge handler.</li>
+          <li><strong>Cleanup</strong> - delete incomplete <C>.part</C> files on the server after some time.</li>
+        </Bullets>
+      </Section>
+    </Page>
   )
 }

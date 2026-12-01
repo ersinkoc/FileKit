@@ -1,366 +1,239 @@
+import { Link } from 'react-router-dom'
 import CodeBlock from '../../components/CodeBlock'
+import { Page, Section, P, C, Table, Bullets } from '../../components/DocsUI'
 
 export default function DropZonePage() {
   return (
-    <div className="prose prose-invert max-w-none">
-      <h1 className="text-3xl font-bold text-white mb-4">Drop Zone</h1>
-      <p className="text-zinc-400 text-lg mb-8">
-        Add drag and drop file uploads to your application.
-      </p>
-
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Creating a Drop Zone</h2>
-        <p className="text-zinc-400 mb-4">
-          Use <code className="text-violet-400">createDropZone</code> to create a drop zone:
-        </p>
+    <Page title="Drop Zone" intro="Turn any element into a drag and drop (and click to browse) upload area.">
+      <Section title="Creating a Drop Zone">
+        <P>
+          <C>createDropZone(element, config)</C> attaches drag and drop and click handlers to an element and
+          creates an uploader with the same config. Dropped or selected files are added to{' '}
+          <C>dropZone.uploader</C>:
+        </P>
         <CodeBlock
           code={`import { createDropZone } from '@oxog/filekit'
 
-const dropzone = createDropZone(document.getElementById('drop-area'), {
-  accept: ['image/*', 'application/pdf'],
-  multiple: true,
-  maxFiles: 10,
+const element = document.getElementById('dropzone')!
+
+const dropZone = createDropZone(element, {
+  endpoint: '/api/upload',
+  allowedTypes: ['image/*', 'application/pdf'],
+  maxFileSize: 10 * 1024 * 1024,
+  autoUpload: true,
+  onDrop: (items) => {
+    console.log(\`\${items.length} file(s) added\`)
+  },
 })
 
-// Listen for dropped files
-dropzone.on('drop', (files) => {
-  console.log('Dropped files:', files)
-})
-
-// Listen for drag state changes
-dropzone.on('dragenter', () => {
-  console.log('Drag entered')
-})
-
-dropzone.on('dragleave', () => {
-  console.log('Drag left')
+dropZone.uploader.on('complete', (file) => {
+  console.log('Uploaded:', file.name)
 })`}
           language="typescript"
           filename="dropzone.ts"
         />
-      </section>
+      </Section>
 
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Configuration Options</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-zinc-800">
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Option</th>
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Type</th>
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Default</th>
-                <th className="text-left py-3 px-4 text-zinc-300 font-medium">Description</th>
-              </tr>
-            </thead>
-            <tbody className="text-zinc-400">
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">accept</code></td>
-                <td className="py-3 px-4">string[]</td>
-                <td className="py-3 px-4">['*/*']</td>
-                <td className="py-3 px-4">Accepted MIME types</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">multiple</code></td>
-                <td className="py-3 px-4">boolean</td>
-                <td className="py-3 px-4">true</td>
-                <td className="py-3 px-4">Allow multiple file selection</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">maxFiles</code></td>
-                <td className="py-3 px-4">number</td>
-                <td className="py-3 px-4">Infinity</td>
-                <td className="py-3 px-4">Maximum number of files</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">disabled</code></td>
-                <td className="py-3 px-4">boolean</td>
-                <td className="py-3 px-4">false</td>
-                <td className="py-3 px-4">Disable the drop zone</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">clickable</code></td>
-                <td className="py-3 px-4">boolean</td>
-                <td className="py-3 px-4">true</td>
-                <td className="py-3 px-4">Open file dialog on click</td>
-              </tr>
-              <tr className="border-b border-zinc-800/50">
-                <td className="py-3 px-4"><code className="text-violet-400">noKeyboard</code></td>
-                <td className="py-3 px-4">boolean</td>
-                <td className="py-3 px-4">false</td>
-                <td className="py-3 px-4">Disable keyboard interactions</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <Section title="Configuration Options">
+        <P>
+          All <Link to="/docs/upload" className="text-violet-400 hover:underline">uploader options</Link> (
+          <C>endpoint</C> is required), plus:
+        </P>
+        <Table
+          head={['Option', 'Type', 'Default', 'Description']}
+          rows={[
+            ['multiple', 'boolean', 'true', 'Accept several files; with false only the first dropped/selected file is used'],
+            ['clickable', 'boolean', 'true', 'Open the file dialog when the element is clicked'],
+            ['activeClass', 'string', '-', 'Class added while files are dragged over the element'],
+            ['acceptClass', 'string', '-', 'Class added while the dragged files look acceptable'],
+            ['rejectClass', 'string', '-', 'Class added while the dragged files do not match allowedTypes'],
+            ['onDragEnter / onDragOver / onDragLeave', '(event: DragEvent) => void', '-', 'Drag callbacks'],
+            ['onDrop', '(files: FileItem[], event: DragEvent) => void', '-', 'Called with the accepted files after a drop or a file dialog selection'],
+          ]}
+        />
+        <P>
+          During a drag the browser only exposes MIME types, not file names, so accept/reject feedback is
+          based on <C>allowedTypes</C> MIME patterns; files with an unknown type (or matched only by an
+          extension pattern) are shown as acceptable and validated on drop. <C>acceptDirectories</C> is
+          deprecated and ignored.
+        </P>
+      </Section>
 
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Events</h2>
+      <Section title="Drag Callbacks">
         <CodeBlock
-          code={`// Files dropped or selected
-dropzone.on('drop', (files) => {
-  console.log('Files:', files)
+          code={`import { createDropZone } from '@oxog/filekit'
+
+const dropZone = createDropZone(element, {
+  endpoint: '/api/upload',
+  onDragEnter: () => console.log('Files entered the drop zone'),
+  onDragOver: (event) => console.log('Dragging at', event.clientX, event.clientY),
+  onDragLeave: () => console.log('Files left the drop zone'),
+  onDrop: (items) => console.log('Added:', items.map((item) => item.name)),
 })
 
-// Drag entered the zone
-dropzone.on('dragenter', () => {
-  dropElement.classList.add('drag-active')
-})
-
-// Drag left the zone
-dropzone.on('dragleave', () => {
-  dropElement.classList.remove('drag-active')
-})
-
-// Drag over the zone (continuous)
-dropzone.on('dragover', (event) => {
-  // Access the original drag event if needed
-  console.log('Dragging over...')
-})
-
-// Error occurred
-dropzone.on('error', (error) => {
-  console.error('Drop zone error:', error.message)
+// Files rejected by validation are reported by the uploader
+dropZone.uploader.on('reject', (file, error) => {
+  console.warn(\`\${file.name}: \${error.message}\`)
 })`}
           language="typescript"
           filename="events.ts"
         />
-      </section>
+        <P>
+          <C>onDragEnter</C> fires once per drag entry (moving over child elements does not re-trigger it)
+          and <C>onDragLeave</C> only when the drag leaves the element.
+        </P>
+      </Section>
 
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Visual Feedback</h2>
-        <p className="text-zinc-400 mb-4">
-          Add visual feedback when files are being dragged:
-        </p>
+      <Section title="Visual Feedback">
+        <P>Let the drop zone toggle CSS classes during a drag:</P>
         <CodeBlock
-          code={`const dropzone = createDropZone(element)
+          code={`import { createDropZone } from '@oxog/filekit'
 
-// Track drag state
-let isDragActive = false
-
-dropzone.on('dragenter', () => {
-  isDragActive = true
-  element.classList.add('border-violet-500', 'bg-violet-500/10')
-  element.textContent = 'Drop files here!'
+const dropZone = createDropZone(element, {
+  endpoint: '/api/upload',
+  allowedTypes: ['image/*'],
+  activeClass: 'drag-active',
+  acceptClass: 'drag-accept',
+  rejectClass: 'drag-reject',
 })
 
-dropzone.on('dragleave', () => {
-  isDragActive = false
-  element.classList.remove('border-violet-500', 'bg-violet-500/10')
-  element.textContent = 'Drag files here or click to browse'
-})
-
-dropzone.on('drop', () => {
-  isDragActive = false
-  element.classList.remove('border-violet-500', 'bg-violet-500/10')
-  element.textContent = 'Drag files here or click to browse'
-})`}
+// The same state is available as methods
+console.log(dropZone.isDragActive(), dropZone.isDragAccept(), dropZone.isDragReject())`}
           language="typescript"
           filename="visual-feedback.ts"
         />
-
-        <p className="text-zinc-400 mt-4 mb-4">
-          Example CSS for the drop zone:
-        </p>
+        <P>Example CSS for the drop zone:</P>
         <CodeBlock
-          code={`.drop-zone {
-  border: 2px dashed #3f3f46;
-  border-radius: 0.75rem;
-  padding: 2rem;
+          code={`.dropzone {
+  border: 2px dashed #d1d5db;
+  border-radius: 8px;
+  padding: 40px;
   text-align: center;
-  transition: all 0.2s ease;
   cursor: pointer;
+  transition: all 0.2s ease;
 }
 
-.drop-zone:hover {
-  border-color: #71717a;
-}
-
-.drop-zone.drag-active {
+.dropzone.drag-active {
   border-color: #8b5cf6;
-  background-color: rgba(139, 92, 246, 0.1);
+  background-color: rgba(139, 92, 246, 0.05);
 }
 
-.drop-zone.disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.dropzone.drag-accept {
+  border-color: #10b981;
+  background-color: rgba(16, 185, 129, 0.05);
+}
+
+.dropzone.drag-reject {
+  border-color: #ef4444;
+  background-color: rgba(239, 68, 68, 0.05);
 }`}
           language="css"
           filename="dropzone.css"
         />
-      </section>
+      </Section>
 
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Integration with Uploader</h2>
-        <p className="text-zinc-400 mb-4">
-          Connect the drop zone to an uploader:
-        </p>
+      <Section title="Methods">
         <CodeBlock
-          code={`import { createUploader, createDropZone } from '@oxog/filekit'
+          code={`// Open the file dialog programmatically
+dropZone.open()
 
-const uploader = createUploader({
-  endpoint: '/api/upload',
-})
+// Drag state
+dropZone.isDragActive()
+dropZone.isDragAccept()
+dropZone.isDragReject()
 
-const dropzone = createDropZone(element, {
-  accept: ['image/*'],
-})
+// The underlying uploader
+dropZone.uploader.getFiles()
+await dropZone.uploader.uploadAll()
 
-// Add dropped files to the uploader
-dropzone.on('drop', (files) => {
-  uploader.addFiles(files)
-})
-
-// Handle upload events
-uploader.on('complete', (file) => {
-  console.log('Uploaded:', file.name)
-})
-
-// Upload all files when button is clicked
-document.getElementById('upload-btn').onclick = () => {
-  uploader.uploadAll()
-}`}
-          language="typescript"
-          filename="integration.ts"
-        />
-      </section>
-
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Methods</h2>
-        <CodeBlock
-          code={`// Enable/disable the drop zone
-dropzone.enable()
-dropzone.disable()
-
-// Check if drag is active
-const isDragActive = dropzone.isDragActive()
-
-// Open file dialog programmatically
-dropzone.open()
-
-// Get current configuration
-const config = dropzone.getConfig()
-
-// Update configuration
-dropzone.setConfig({ maxFiles: 5 })
-
-// Destroy the drop zone (cleanup)
-dropzone.destroy()`}
+// Remove listeners, the hidden input and the classes, and destroy the uploader
+dropZone.destroy()`}
           language="typescript"
           filename="methods.ts"
         />
-      </section>
+      </Section>
 
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Accessibility</h2>
-        <p className="text-zinc-400 mb-4">
-          The drop zone is accessible by default with keyboard support:
-        </p>
-        <ul className="list-disc list-inside text-zinc-400 space-y-2 mb-4">
-          <li><kbd className="px-2 py-1 bg-zinc-800 rounded text-zinc-300">Tab</kbd> - Focus the drop zone</li>
-          <li><kbd className="px-2 py-1 bg-zinc-800 rounded text-zinc-300">Enter</kbd> or <kbd className="px-2 py-1 bg-zinc-800 rounded text-zinc-300">Space</kbd> - Open file dialog</li>
-        </ul>
-        <p className="text-zinc-400 mb-4">
-          Add proper ARIA attributes for better accessibility:
-        </p>
+      <Section title="Accessibility">
+        <P>
+          The drop zone handles mouse clicks and drag and drop. It does not add keyboard handling or ARIA
+          attributes; make the element focusable and open the dialog on <kbd className="px-2 py-1 bg-zinc-800 rounded text-zinc-300">Enter</kbd> or{' '}
+          <kbd className="px-2 py-1 bg-zinc-800 rounded text-zinc-300">Space</kbd> yourself:
+        </P>
         <CodeBlock
           code={`<div
-  id="drop-zone"
+  id="dropzone"
+  class="dropzone"
   role="button"
   tabindex="0"
-  aria-label="File upload area. Drag and drop files here or press Enter to browse."
+  aria-label="Upload files: drop files here or press Enter to browse"
 >
-  <p>Drag files here or click to browse</p>
-</div>
-
-<script>
-  const dropzone = createDropZone(document.getElementById('drop-zone'), {
-    noKeyboard: false, // Enable keyboard interaction
-  })
-</script>`}
+  <p>Drag & drop files here, or click to browse</p>
+</div>`}
           language="html"
           filename="accessibility.html"
         />
-      </section>
-
-      <section>
-        <h2 className="text-2xl font-semibold text-white mb-4">Complete Example</h2>
         <CodeBlock
-          code={`import { createUploader, createDropZone } from '@oxog/filekit'
+          code={`element.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault()
+    dropZone.open()
+  }
+})`}
+          language="typescript"
+          filename="keyboard.ts"
+        />
+      </Section>
 
-// HTML structure
-const html = \`
-  <div id="drop-zone" class="drop-zone">
-    <p id="drop-message">Drag files here or click to browse</p>
-  </div>
-  <ul id="file-list"></ul>
-  <button id="upload-btn">Upload All</button>
-\`
+      <Section title="Complete Example">
+        <CodeBlock
+          code={`import { createDropZone, formatFileSize, type FileItem } from '@oxog/filekit'
 
-// Create uploader and drop zone
-const uploader = createUploader({
+const dropElement = document.getElementById('dropzone')!
+const fileListElement = document.getElementById('file-list')!
+const uploadButton = document.getElementById('upload-btn') as HTMLButtonElement
+
+const dropZone = createDropZone(dropElement, {
   endpoint: '/api/upload',
+  allowedTypes: ['image/*', 'application/pdf'],
   maxFileSize: 10 * 1024 * 1024,
+  maxFiles: 10,
+  activeClass: 'drag-active',
+  rejectClass: 'drag-reject',
+  onDrop: () => render(),
 })
 
-const dropElement = document.getElementById('drop-zone')
-const messageElement = document.getElementById('drop-message')
-const fileListElement = document.getElementById('file-list')
-const uploadButton = document.getElementById('upload-btn')
+const { uploader } = dropZone
 
-const dropzone = createDropZone(dropElement, {
-  accept: ['image/*', 'application/pdf'],
-  multiple: true,
+function render() {
+  fileListElement.replaceChildren(
+    ...uploader.getFiles().map((file: FileItem) => {
+      const li = document.createElement('li')
+      li.textContent = \`\${file.name} (\${formatFileSize(file.size)}) - \${file.status} \${file.progress}%\`
+      return li
+    })
+  )
+  uploadButton.disabled = uploader.getFilesByStatus('pending').length === 0
+}
+
+uploader.on('progress', render)
+uploader.on('complete', render)
+uploader.on('error', render)
+uploader.on('reject', (file, error) => alert(error.message))
+
+uploadButton.addEventListener('click', () => {
+  void uploader.uploadAll()
 })
 
-// Visual feedback
-dropzone.on('dragenter', () => {
-  dropElement.classList.add('drag-active')
-  messageElement.textContent = 'Drop files here!'
-})
-
-dropzone.on('dragleave', () => {
-  dropElement.classList.remove('drag-active')
-  messageElement.textContent = 'Drag files here or click to browse'
-})
-
-// Handle dropped files
-dropzone.on('drop', (files) => {
-  dropElement.classList.remove('drag-active')
-  messageElement.textContent = 'Drag files here or click to browse'
-
-  files.forEach(file => {
-    const item = uploader.addFile(file)
-    const li = document.createElement('li')
-    li.id = \`file-\${item.id}\`
-    li.textContent = \`\${item.name} - Pending\`
-    fileListElement.appendChild(li)
-  })
-})
-
-// Update file list on progress
-uploader.on('progress', (file) => {
-  const li = document.getElementById(\`file-\${file.id}\`)
-  if (li) li.textContent = \`\${file.name} - \${file.progress}%\`
-})
-
-uploader.on('complete', (file) => {
-  const li = document.getElementById(\`file-\${file.id}\`)
-  if (li) li.textContent = \`\${file.name} - Complete!\`
-})
-
-uploader.on('error', (file, error) => {
-  const li = document.getElementById(\`file-\${file.id}\`)
-  if (li) li.textContent = \`\${file.name} - Error: \${error.message}\`
-})
-
-// Upload button
-uploadButton.onclick = () => uploader.uploadAll()`}
+render()`}
           language="typescript"
           filename="complete-example.ts"
           showLineNumbers
         />
-      </section>
-    </div>
+        <Bullets>
+          <li>The click handler ignores the synthetic click on its own hidden input, so the file dialog opens normally.</li>
+          <li><C>onDrop</C> is also called for files picked in the file dialog.</li>
+        </Bullets>
+      </Section>
+    </Page>
   )
 }

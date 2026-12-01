@@ -1,309 +1,227 @@
 import CodeBlock from '../../components/CodeBlock'
+import { Page, Section, P, C, Bullets } from '../../components/DocsUI'
 
 export default function Preview() {
   return (
-    <div className="prose prose-invert max-w-none">
-      <h1 className="text-3xl font-bold text-white mb-4">Preview</h1>
-      <p className="text-zinc-400 text-lg mb-8">
-        Generate image previews, thumbnails, and get file metadata before upload.
-      </p>
-
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Image Preview</h2>
-        <p className="text-zinc-400 mb-4">
-          Generate a preview URL for image files:
-        </p>
+    <Page title="Preview" intro="Image previews, dimensions, compression, file readers and file helpers.">
+      <Section title="Image Preview">
+        <P>
+          <C>createImagePreview</C> draws a resized copy of an image on a canvas and returns it as a data
+          URL with its size. It rejects with <C>File is not an image</C> for other files:
+        </P>
         <CodeBlock
           code={`import { createImagePreview } from '@oxog/filekit'
 
-// Create a preview from a File object
-const previewUrl = await createImagePreview(imageFile)
+const preview = await createImagePreview(imageFile)
 
-// Use in an <img> element
 const img = document.createElement('img')
-img.src = previewUrl
-
-// Don't forget to revoke when done to free memory
-URL.revokeObjectURL(previewUrl)`}
+img.src = preview.url // data:image/jpeg;base64,...
+img.width = preview.width
+img.height = preview.height
+document.body.appendChild(img)`}
           language="typescript"
           filename="preview.ts"
         />
-      </section>
+      </Section>
 
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Preview Options</h2>
-        <p className="text-zinc-400 mb-4">
-          Customize the preview with options:
-        </p>
+      <Section title="Preview Options">
+        <P>
+          The preview keeps the aspect ratio and fits inside <C>maxWidth</C> x <C>maxHeight</C> (default
+          200 x 200, JPEG, quality 0.8). Smaller images are not enlarged.
+        </P>
         <CodeBlock
-          code={`import { createImagePreview } from '@oxog/filekit'
+          code={`import { createImagePreview, createBlobPreview } from '@oxog/filekit'
 
-const previewUrl = await createImagePreview(imageFile, {
-  maxWidth: 300,    // Maximum preview width
-  maxHeight: 300,   // Maximum preview height
-  quality: 0.8,     // JPEG quality (0-1)
-  type: 'image/jpeg', // Output format
+const preview = await createImagePreview(imageFile, {
+  maxWidth: 300,
+  maxHeight: 300,
+  quality: 0.9,      // 0 - 1, for JPEG/WebP
+  type: 'image/webp', // 'image/jpeg' | 'image/png' | 'image/webp'
 })
 
-// Create a square thumbnail
-const thumbnailUrl = await createImagePreview(imageFile, {
-  maxWidth: 100,
-  maxHeight: 100,
-  quality: 0.7,
-})`}
+// Faster: an object URL of the original file (no resizing; width/height are 0).
+// Call revoke() when you no longer need it.
+const blobPreview = createBlobPreview(imageFile)
+console.log(blobPreview.url) // blob:...
+blobPreview.revoke()`}
           language="typescript"
           filename="options.ts"
         />
-      </section>
+      </Section>
 
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Image Dimensions</h2>
-        <p className="text-zinc-400 mb-4">
-          Get the dimensions of an image file:
-        </p>
+      <Section title="Image Dimensions">
         <CodeBlock
-          code={`import { getImageDimensions } from '@oxog/filekit'
+          code={`import { getImageDimensions, calculateFitDimensions } from '@oxog/filekit'
 
-const dimensions = await getImageDimensions(imageFile)
+const { width, height } = await getImageDimensions(imageFile)
+console.log(\`Image size: \${width}x\${height}\`)
 
-console.log({
-  width: dimensions.width,
-  height: dimensions.height,
-  aspectRatio: dimensions.width / dimensions.height,
-})
-
-// Use for validation
-if (dimensions.width < 800 || dimensions.height < 600) {
-  throw new Error('Image must be at least 800x600 pixels')
-}`}
+// Fit 4000x3000 into 1920x1080, keeping the aspect ratio
+calculateFitDimensions(4000, 3000, 1920, 1080) // { width: 1440, height: 1080 }`}
           language="typescript"
           filename="dimensions.ts"
         />
-      </section>
+      </Section>
 
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Image Compression</h2>
-        <p className="text-zinc-400 mb-4">
-          Compress images before upload to reduce file size:
-        </p>
+      <Section title="Image Compression">
+        <P>
+          <C>compressImage</C> resizes an image to fit <C>maxWidth</C> x <C>maxHeight</C> (default 1920 x
+          1080) and re-encodes it (default <C>image/jpeg</C>, quality 0.8). The returned <C>File</C> gets the
+          extension of the output type, e.g. <C>photo.png</C> becomes <C>photo.jpeg</C>.
+        </P>
         <CodeBlock
-          code={`import { compressImage } from '@oxog/filekit'
+          code={`import { compressImage, formatFileSize } from '@oxog/filekit'
 
-// Compress an image file
-const compressedFile = await compressImage(imageFile, {
+const compressed = await compressImage(imageFile, {
   maxWidth: 1920,
   maxHeight: 1080,
   quality: 0.8,
   type: 'image/jpeg',
 })
 
-console.log({
-  original: imageFile.size,
-  compressed: compressedFile.size,
-  reduction: Math.round((1 - compressedFile.size / imageFile.size) * 100) + '%',
-})
-
-// Upload the compressed file instead
-uploader.addFile(compressedFile)`}
+console.log(\`\${formatFileSize(imageFile.size)} -> \${formatFileSize(compressed.size)}\`)`}
           language="typescript"
           filename="compress.ts"
         />
-      </section>
-
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Reading File Contents</h2>
-        <p className="text-zinc-400 mb-4">
-          Read file contents as different formats:
-        </p>
+        <P>Compress every image before it is uploaded with <C>transformFile</C> (sync or async):</P>
         <CodeBlock
-          code={`import {
-  readAsDataURL,
-  readAsText,
-  readAsArrayBuffer,
-} from '@oxog/filekit'
+          code={`import { createUploader, compressImage, isImage } from '@oxog/filekit'
 
-// Read as Data URL (for images, display in <img>)
-const dataUrl = await readAsDataURL(imageFile)
-img.src = dataUrl
+const uploader = createUploader({
+  endpoint: '/api/upload',
+  transformFile: (file) => (isImage(file) ? compressImage(file, { maxWidth: 2048 }) : file),
+})`}
+          language="typescript"
+          filename="compress-before-upload.ts"
+        />
+      </Section>
 
-// Read as text (for text files)
-const textContent = await readAsText(textFile)
-console.log(textContent)
+      <Section title="Reading File Contents">
+        <CodeBlock
+          code={`import { readAsDataURL, readAsText, readAsArrayBuffer, readAsJSON } from '@oxog/filekit'
 
-// Read with specific encoding
-const utf16Content = await readAsText(textFile, 'UTF-16')
+const dataUrl = await readAsDataURL(file) // 'data:...;base64,...'
+const text = await readAsText(file) // UTF-8 by default
+const latin1 = await readAsText(file, 'iso-8859-1')
+const buffer = await readAsArrayBuffer(file)
+const config = await readAsJSON<{ name: string }>(file) // throws on invalid JSON
 
-// Read as ArrayBuffer (for binary processing)
-const buffer = await readAsArrayBuffer(binaryFile)
-const bytes = new Uint8Array(buffer)`}
+console.log(dataUrl.length, text, latin1, buffer.byteLength, config.name)`}
           language="typescript"
           filename="reading.ts"
         />
-      </section>
+      </Section>
 
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">File Utilities</h2>
-        <p className="text-zinc-400 mb-4">
-          Helpful utilities for working with files:
-        </p>
+      <Section title="File Utilities">
         <CodeBlock
           code={`import {
   isImage,
   isVideo,
+  isAudio,
+  isPDF,
   getFileExtension,
   getFileCategory,
+  getMimeType,
+  getExtensionFromMime,
   formatFileSize,
   parseFileSize,
+  formatSpeed,
+  formatTime,
 } from '@oxog/filekit'
 
-// Check file type
-console.log(isImage(file)) // true for image/*
-console.log(isVideo(file)) // true for video/*
+const photo = new File([''], 'Holiday.JPG', { type: 'image/jpeg' })
 
-// Get file extension
-console.log(getFileExtension('photo.jpg')) // 'jpg'
-console.log(getFileExtension('document.pdf')) // 'pdf'
+isImage(photo) // true
+isVideo(photo) // false
+isAudio(photo) // false
+isPDF(photo) // false
 
-// Get file category
-console.log(getFileCategory(imageFile)) // 'image'
-console.log(getFileCategory(videoFile)) // 'video'
-console.log(getFileCategory(pdfFile)) // 'document'
+getFileExtension(photo) // 'jpg'
+getFileExtension('archive.tar.gz') // 'gz'
+getFileCategory(photo) // 'image' ('image' | 'video' | 'audio' | 'document' | 'archive' | 'other')
 
-// Format file size for display
-console.log(formatFileSize(1024)) // '1 KB'
-console.log(formatFileSize(1536000)) // '1.5 MB'
-console.log(formatFileSize(1073741824)) // '1 GB'
+getMimeType('pdf') // 'application/pdf'
+getExtensionFromMime('image/png') // 'png'
 
-// Parse file size string to bytes
-console.log(parseFileSize('10 MB')) // 10485760
-console.log(parseFileSize('1.5 GB')) // 1610612736`}
+formatFileSize(1536) // '1.50 KB'
+formatFileSize(1048576) // '1.00 MB'
+parseFileSize('5MB') // 5242880
+parseFileSize('1.5 GB') // 1610612736
+formatSpeed(1048576) // '1.00 MB/s'
+formatTime(65) // '1:05'
+formatTime(3665) // '1:01:05'`}
           language="typescript"
           filename="utilities.ts"
         />
-      </section>
+      </Section>
 
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Preview with Uploader</h2>
-        <p className="text-zinc-400 mb-4">
-          Combine preview generation with the uploader:
-        </p>
+      <Section title="Preview with Uploader">
+        <P>
+          With <C>generatePreview: true</C> the uploader creates a preview for every image it accepts and
+          stores it in <C>file.preview</C> (a data URL, using <C>previewOptions</C>). The preview is
+          generated asynchronously and no event is emitted when it is ready, so to show it right away call{' '}
+          <C>createImagePreview</C> yourself:
+        </P>
         <CodeBlock
           code={`import { createUploader, createImagePreview, isImage } from '@oxog/filekit'
 
 const uploader = createUploader({
   endpoint: '/api/upload',
+  allowedTypes: ['image/*'],
 })
 
-const previews = new Map()
+const gallery = document.getElementById('gallery')!
 
-// Generate preview when image is added
-uploader.on('add', async (file) => {
-  if (isImage(file.file)) {
-    const previewUrl = await createImagePreview(file.file, {
-      maxWidth: 200,
-      maxHeight: 200,
-    })
-    previews.set(file.id, previewUrl)
-    renderFileList()
+uploader.on('add', async (item) => {
+  const figure = document.createElement('figure')
+  figure.id = \`file-\${item.id}\`
+  figure.textContent = item.name
+  gallery.appendChild(figure)
+
+  if (isImage(item.file)) {
+    const preview = await createImagePreview(item.file, { maxWidth: 160, maxHeight: 160 })
+    const img = document.createElement('img')
+    img.src = preview.url
+    img.alt = item.name
+    figure.prepend(img)
   }
 })
 
-// Clean up preview when file is removed
-uploader.on('remove', (file) => {
-  const previewUrl = previews.get(file.id)
-  if (previewUrl) {
-    URL.revokeObjectURL(previewUrl)
-    previews.delete(file.id)
-  }
-})
-
-// Render file list with previews using safe DOM methods
-function renderFileList() {
-  const fileList = document.getElementById('file-list')
-  fileList.replaceChildren() // Clear existing content safely
-
-  uploader.getFiles().forEach(file => {
-    const div = document.createElement('div')
-    div.className = 'file-item'
-
-    const preview = previews.get(file.id)
-    if (preview) {
-      const img = document.createElement('img')
-      img.src = preview
-      img.alt = file.name
-      div.appendChild(img)
-    }
-
-    const span = document.createElement('span')
-    span.textContent = file.name
-    div.appendChild(span)
-
-    fileList.appendChild(div)
-  })
-}`}
+uploader.on('remove', (item) => {
+  document.getElementById(\`file-\${item.id}\`)?.remove()
+})`}
           language="typescript"
           filename="with-uploader.ts"
           showLineNumbers
         />
-      </section>
+      </Section>
 
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold text-white mb-4">Video Thumbnails</h2>
-        <p className="text-zinc-400 mb-4">
-          Generate thumbnails from video files:
-        </p>
+      <Section title="Memory Management">
+        <Bullets>
+          <li><C>createImagePreview</C> returns a data URL; it holds no object URL and <C>revoke()</C> is a no-op.</li>
+          <li><C>createBlobPreview</C> returns an object URL: call <C>revoke()</C> when the preview is no longer shown.</li>
+          <li><C>removeFile()</C> and <C>destroy()</C> revoke <C>blob:</C> URLs stored in <C>file.preview</C>.</li>
+          <li>For long lists, generate small previews lazily (only for visible items).</li>
+        </Bullets>
         <CodeBlock
-          code={`import { createVideoThumbnail } from '@oxog/filekit'
+          code={`import { createBlobPreview, type ImagePreviewResult } from '@oxog/filekit'
 
-// Get thumbnail at 1 second mark
-const thumbnailUrl = await createVideoThumbnail(videoFile, {
-  time: 1, // seconds
-  maxWidth: 300,
-  maxHeight: 200,
+const previews = new Map<string, ImagePreviewResult>()
+
+uploader.on('add', (item) => {
+  if (item.type.startsWith('image/')) {
+    previews.set(item.id, createBlobPreview(item.file))
+  }
 })
 
-// Get thumbnail at 25% of video duration
-const thumbnailUrl2 = await createVideoThumbnail(videoFile, {
-  position: 0.25, // 0-1 representing position in video
-  maxWidth: 300,
+uploader.on('remove', (item) => {
+  previews.get(item.id)?.revoke()
+  previews.delete(item.id)
 })`}
-          language="typescript"
-          filename="video.ts"
-        />
-      </section>
-
-      <section>
-        <h2 className="text-2xl font-semibold text-white mb-4">Memory Management</h2>
-        <p className="text-zinc-400 mb-4">
-          Important tips for managing memory with previews:
-        </p>
-        <ul className="list-disc list-inside text-zinc-400 space-y-2 mb-4">
-          <li>Always call <code className="text-violet-400">URL.revokeObjectURL()</code> when done with preview URLs</li>
-          <li>Generate previews lazily (only when visible) for large file lists</li>
-          <li>Use smaller preview sizes to reduce memory usage</li>
-          <li>Clean up previews when files are removed from the queue</li>
-        </ul>
-        <CodeBlock
-          code={`// Good practice: cleanup previews
-const previewUrls = []
-
-function addPreview(file) {
-  const url = URL.createObjectURL(file)
-  previewUrls.push(url)
-  return url
-}
-
-function cleanup() {
-  previewUrls.forEach(url => URL.revokeObjectURL(url))
-  previewUrls.length = 0
-}
-
-// Cleanup when component unmounts or page unloads
-window.addEventListener('beforeunload', cleanup)`}
           language="typescript"
           filename="memory.ts"
         />
-      </section>
-    </div>
+      </Section>
+    </Page>
   )
 }
