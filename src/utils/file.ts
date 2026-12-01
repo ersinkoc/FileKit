@@ -41,6 +41,16 @@ export function getFileExtension(file: File | string): string {
 }
 
 /**
+ * Describe the extension of a file whose MIME type the browser did not report,
+ * for error messages: `extension ".xyz"` or `no extension`.
+ * @internal
+ */
+export function describeExtension(file: File): string {
+  const extension = getFileExtension(file)
+  return extension ? `extension ".${extension}"` : 'no extension'
+}
+
+/**
  * Get file category based on MIME type
  */
 export function getFileCategory(file: File): FileCategory {

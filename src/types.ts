@@ -298,6 +298,7 @@ export type UploaderEvent =
   | 'allComplete'
   | 'chunkComplete'
   | 'reject'
+  | 'preview'
 
 export type UploaderEventMap = {
   add: [file: FileItem]
@@ -312,6 +313,8 @@ export type UploaderEventMap = {
   allComplete: [files: FileItem[]]
   chunkComplete: [file: FileItem, chunkIndex: number, totalChunks: number]
   reject: [file: File, error: UploadError]
+  /** `generatePreview`: `file.preview`, `file.width` and `file.height` are now set */
+  preview: [file: FileItem]
 }
 
 export type UploaderEventHandler<E extends UploaderEvent> = (

@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-01
+
+### Fixed
+
+- `generatePreview: true` filled `file.preview` (and `width`/`height`) asynchronously without telling anyone, so `useUploader` components did not show the preview until some unrelated event re-rendered them. The uploader now emits a new `preview` event (`(file: FileItem)`) once the preview is ready, and `useUploader` re-renders on it. Files removed before their preview finishes do not emit it.
+- Files the browser reports without a MIME type were rejected with `has invalid type ""`. `INVALID_TYPE` messages now say `has unknown type (extension ".xyz")` (or `(no extension)`); `blockedTypes` and `validateFileType()` (which used to print `application/octet-stream`) use the same wording.
+
 ## [1.1.0] - 2026-11-30
 
 ### Fixed

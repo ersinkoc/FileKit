@@ -34,7 +34,7 @@ const uploader = createUploader({
 })
 
 uploader.on('add', async (item) => {
-  // Generate a thumbnail of the compressed file
+  // Generate a thumbnail
   const preview = await createImagePreview(item.file, {
     maxWidth: 200,
     maxHeight: 200,

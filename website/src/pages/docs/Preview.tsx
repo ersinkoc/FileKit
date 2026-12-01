@@ -158,33 +158,34 @@ formatTime(3665) // '1:01:05'`}
       <Section title="Preview with Uploader">
         <P>
           With <C>generatePreview: true</C> the uploader creates a preview for every image it accepts and
-          stores it in <C>file.preview</C> (a data URL, using <C>previewOptions</C>). The preview is
-          generated asynchronously and no event is emitted when it is ready, so to show it right away call{' '}
-          <C>createImagePreview</C> yourself:
+          stores it in <C>file.preview</C> (a data URL, using <C>previewOptions</C>), together with{' '}
+          <C>file.width</C> and <C>file.height</C>. The preview is generated asynchronously; the{' '}
+          <C>preview</C> event fires once it is ready (since 1.1.1; <C>useUploader</C> re-renders on it):
         </P>
         <CodeBlock
-          code={`import { createUploader, createImagePreview, isImage } from '@oxog/filekit'
+          code={`import { createUploader } from '@oxog/filekit'
 
 const uploader = createUploader({
   endpoint: '/api/upload',
   allowedTypes: ['image/*'],
+  generatePreview: true,
+  previewOptions: { maxWidth: 160, maxHeight: 160 },
 })
 
 const gallery = document.getElementById('gallery')!
 
-uploader.on('add', async (item) => {
+uploader.on('add', (item) => {
   const figure = document.createElement('figure')
   figure.id = \`file-\${item.id}\`
   figure.textContent = item.name
   gallery.appendChild(figure)
+})
 
-  if (isImage(item.file)) {
-    const preview = await createImagePreview(item.file, { maxWidth: 160, maxHeight: 160 })
-    const img = document.createElement('img')
-    img.src = preview.url
-    img.alt = item.name
-    figure.prepend(img)
-  }
+uploader.on('preview', (item) => {
+  const img = document.createElement('img')
+  img.src = item.preview!
+  img.alt = \`\${item.name} (\${item.width}×\${item.height})\`
+  document.getElementById(\`file-\${item.id}\`)?.prepend(img)
 })
 
 uploader.on('remove', (item) => {

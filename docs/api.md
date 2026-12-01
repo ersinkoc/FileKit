@@ -30,7 +30,7 @@ function createUploader(config: UploaderConfig): Uploader
 | `autoUpload` | `boolean` | `false` | Auto upload when files added |
 | `sequential` | `boolean` | `false` | Upload files sequentially |
 | `multiple` | `boolean` | `true` | Allow multiple files |
-| `generatePreview` | `boolean` | `false` | Generate preview for images |
+| `generatePreview` | `boolean` | `false` | Generate `file.preview` for images (async; emits `preview` when ready) |
 | `chunked` | `boolean` | `false` | Enable chunked uploads |
 | `chunkSize` | `number` | `5242880` | Chunk size in bytes (5MB) |
 | `parallelChunks` | `number` | `3` | Number of parallel chunk uploads |
@@ -96,6 +96,7 @@ interface Uploader {
 | `resume` | `FileItem` | Upload resumed |
 | `allComplete` | `FileItem[]` | All uploads completed |
 | `chunkComplete` | `FileItem, chunkIndex, totalChunks` | Chunk uploaded |
+| `preview` | `FileItem` | `generatePreview`: `preview`, `width` and `height` are set |
 
 ---
 

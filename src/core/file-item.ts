@@ -18,6 +18,8 @@ export function createFileItem(
   options: {
     generatePreview?: boolean
     previewOptions?: PreviewOptions
+    /** Called once `preview` (and `width`/`height`) have been set */
+    onPreview?: (item: FileItem) => void
   } = {}
 ): FileItem {
   const item: FileItem = {
@@ -35,7 +37,7 @@ export function createFileItem(
 
   // Schedule preview generation if requested
   if (options.generatePreview && isImage(file)) {
-    generatePreviewForItem(item, options.previewOptions).catch(() => {
+    generatePreviewForItem(item, options.previewOptions, options.onPreview).catch(() => {
       // Silently fail preview generation
     })
   }
@@ -48,7 +50,8 @@ export function createFileItem(
  */
 async function generatePreviewForItem(
   item: FileItem,
-  options?: PreviewOptions
+  options?: PreviewOptions,
+  onPreview?: (item: FileItem) => void
 ): Promise<void> {
   if (!isImage(item.file)) {
     return
@@ -65,7 +68,9 @@ async function generatePreviewForItem(
     ;(item as { preview: string }).preview = preview.url
   } catch {
     // Silently fail
+    return
   }
+  onPreview?.(item)
 }
 
 /**

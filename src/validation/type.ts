@@ -1,5 +1,6 @@
 import type { TypeValidationOptions, ValidationResult } from '../types'
 import { matchesAnyFileType } from '../utils/mime'
+import { describeExtension } from '../utils/file'
 
 /**
  * Validate file type against allowed/blocked patterns.
@@ -11,14 +12,14 @@ export function validateFileType(
   options: TypeValidationOptions
 ): ValidationResult {
   const errors: ValidationResult['errors'] = []
-  const fileType = file.type || 'application/octet-stream'
+  const subject = file.type ? `File type "${file.type}"` : `File of unknown type (${describeExtension(file)})`
 
   // Check blocked types first
   if (options.blocked && options.blocked.length > 0) {
     if (matchesAnyFileType(file, options.blocked)) {
       errors.push({
         code: 'INVALID_TYPE',
-        message: `File type "${fileType}" is not allowed`,
+        message: `${subject} is not allowed`,
         file,
       })
       return { valid: false, errors }
@@ -30,7 +31,7 @@ export function validateFileType(
     if (!matchesAnyFileType(file, options.allowed)) {
       errors.push({
         code: 'INVALID_TYPE',
-        message: `File type "${fileType}" is not in the allowed types: ${options.allowed.join(', ')}`,
+        message: `${subject} is not in the allowed types: ${options.allowed.join(', ')}`,
         file,
       })
     }

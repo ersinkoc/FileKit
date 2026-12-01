@@ -3,7 +3,7 @@ import { Page, Section, P, C, H3, Table } from '../../components/DocsUI'
 
 export default function APIReference() {
   return (
-    <Page title="API Reference" intro="Complete API reference for @oxog/filekit 1.1.0.">
+    <Page title="API Reference" intro="Complete API reference for @oxog/filekit 1.1.1.">
       {/* createUploader */}
       <Section title="createUploader">
         <P>Creates a new uploader instance. Throws if the config is invalid.</P>
@@ -377,6 +377,7 @@ interface Validator {
             ['resume', '(file: FileItem)'],
             ['cancel', '(file: FileItem)'],
             ['allComplete', '(files: FileItem[]) - the completed files'],
+            ['preview', '(file: FileItem) - generatePreview: file.preview, width and height are set'],
           ]}
         />
 

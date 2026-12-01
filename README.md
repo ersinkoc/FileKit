@@ -228,6 +228,7 @@ uploader.on('error', (file, error) => {}) // not emitted for cancel()
 uploader.on('pause', (file) => {})
 uploader.on('resume', (file) => {})
 uploader.on('cancel', (file) => {})
+uploader.on('preview', (file) => {}) // generatePreview: file.preview/width/height are set
 uploader.on('allComplete', (completedFiles) => {})
 ```
 

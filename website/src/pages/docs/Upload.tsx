@@ -145,8 +145,9 @@ uploader.off('remove', handler)`}
           filename="events.ts"
         />
         <P>
-          Other events: <C>remove</C>, <C>pause</C>, <C>resume</C>, <C>reject</C> and{' '}
-          <C>chunkComplete</C> (chunked uploads).
+          Other events: <C>remove</C>, <C>pause</C>, <C>resume</C>, <C>reject</C>,{' '}
+          <C>chunkComplete</C> (chunked uploads) and <C>preview</C> (<C>generatePreview</C>: the
+          file's preview is ready).
         </P>
       </Section>
 

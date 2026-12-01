@@ -1,4 +1,5 @@
 import type { FileItem, UploadError, UploadErrorCode } from './types'
+import { describeExtension } from './utils/file'
 
 /**
  * Creates an UploadError with the specified properties
@@ -59,7 +60,7 @@ export function createInvalidTypeError(
 ): UploadError {
   return createUploadError(
     'INVALID_TYPE',
-    `File "${file.name}" has invalid type "${file.type}". Allowed types: ${allowedTypes.join(', ')}`,
+    `File "${file.name}" has ${file.type ? `invalid type "${file.type}"` : `unknown type (${describeExtension(file)})`}. Allowed types: ${allowedTypes.join(', ')}`,
     fileItem
   )
 }

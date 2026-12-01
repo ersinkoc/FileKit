@@ -37,7 +37,8 @@ export default function ReactGuide() {
       <Section title="useUploader Hook">
         <P>
           <C>useUploader(config)</C> creates one uploader for the component (destroyed on unmount), keeps it
-          in sync with the latest config/callbacks and re-renders on every upload event:
+          in sync with the latest config/callbacks and re-renders on every upload event (and when a{' '}
+          <C>generatePreview</C> preview is ready):
         </P>
         <CodeBlock
           code={`import { useUploader } from '@oxog/filekit/react'

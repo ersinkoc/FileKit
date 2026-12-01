@@ -86,6 +86,7 @@ export function useUploader(config: UploaderConfig): UseUploaderResult {
       uploader.on('cancel', updateState),
       uploader.on('allComplete', updateState),
       uploader.on('chunkComplete', updateState),
+      uploader.on('preview', updateState),
     ]
 
     // Initial state

@@ -41,7 +41,7 @@ import {
   isUploadError,
 } from '../errors'
 import { matchesAnyFileType } from '../utils/mime'
-import { isImage } from '../utils/file'
+import { describeExtension, isImage } from '../utils/file'
 import { getImageDimensions } from '../preview/dimensions'
 
 type UploadHandle = XHRUploadHandle | ChunkedUploadHandle
@@ -120,7 +120,9 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
     if (config.blockedTypes && config.blockedTypes.length > 0) {
       if (matchesAnyFileType(file, config.blockedTypes)) {
         const error = createInvalidTypeError(file, config.allowedTypes ?? [])
-        error.message = `File "${file.name}" has blocked type "${file.type || 'unknown'}"`
+        error.message = file.type
+          ? `File "${file.name}" has blocked type "${file.type}"`
+          : `File "${file.name}" has blocked type "unknown" (${describeExtension(file)})`
         throw error
       }
     }
@@ -265,6 +267,10 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
     const fileItem = createFileItem(finalFile, {
       generatePreview: config.generatePreview,
       previewOptions: config.previewOptions,
+      onPreview: (item) => {
+        // Only announce previews for files that are still in this uploader
+        if (files.get(item.id) === item) emitter.emit('preview', item)
+      },
     })
 
     files.set(fileItem.id, fileItem)
