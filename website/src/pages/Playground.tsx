@@ -39,11 +39,15 @@ export default function Playground() {
 const uploader = createUploader({
   endpoint: '/api/upload',
   maxFileSize: ${config.maxFileSize} * 1024 * 1024, // ${config.maxFileSize}MB
-  allowedTypes: [${config.allowedTypes === '*/*' ? '' : `'${config.allowedTypes.split(',').join("', '")}'`}],
-  autoUpload: ${config.autoUpload},
+${config.allowedTypes === '*/*' ? '' : `  allowedTypes: ['${config.allowedTypes.split(',').join("', '")}'],
+`}  autoUpload: ${config.autoUpload},
   chunked: ${config.chunked},${config.chunked ? `
-  chunkSize: 5 * 1024 * 1024, // 5MB chunks
+  chunkSize: 1024 * 1024, // 1MB chunks
   parallelChunks: 3,` : ''}
+})
+
+uploader.on('reject', (file, error) => {
+  console.warn('Rejected:', file.name, error.message)
 })
 
 uploader.on('progress', ({ file, percentage }) => {
@@ -51,7 +55,7 @@ uploader.on('progress', ({ file, percentage }) => {
 })
 
 uploader.on('complete', (file, response) => {
-  console.log('Upload complete:', file.name)
+  console.log('Upload complete:', file.name, response)
 })
 
 uploader.on('error', (file, error) => {
@@ -77,8 +81,8 @@ uploader.on('error', (file, error) => {
             'text-lg max-w-2xl mx-auto',
             theme === 'dark' ? 'text-zinc-400' : 'text-zinc-600'
           )}>
-            Experiment with FileKit configuration and see it in action.
-            Customize settings and try uploading files.
+            Experiment with FileKit configuration and see it in action. The demo runs the real
+            uploader; uploads go to an in-page demo endpoint, so your files never leave the browser.
           </p>
         </motion.div>
 
@@ -267,7 +271,14 @@ uploader.on('error', (file, error) => {
                 Live Demo
               </h3>
             </div>
-            <LivePlayground />
+            <LivePlayground
+              config={{
+                maxFileSize: config.maxFileSize * 1024 * 1024,
+                allowedTypes: config.allowedTypes === '*/*' ? undefined : config.allowedTypes.split(','),
+                chunked: config.chunked,
+                autoUpload: config.autoUpload,
+              }}
+            />
           </motion.div>
         </div>
       </div>

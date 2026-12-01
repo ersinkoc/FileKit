@@ -9,13 +9,14 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "react-router-dom": "^6.21.1",
+    "@oxog/filekit": "1.1.0",
+    "clsx": "^2.1.0",
     "framer-motion": "^10.17.9",
     "lucide-react": "^0.303.0",
     "prism-react-renderer": "^2.3.1",
-    "clsx": "^2.1.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "react-router-dom": "^6.21.1",
     "tailwind-merge": "^2.2.0"
   },
   "devDependencies": {

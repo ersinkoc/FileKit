@@ -1,26 +1,19 @@
-import { useState, useCallback } from 'react'
-import { Upload, File, X, CheckCircle, AlertCircle, Loader2, Image, FileText, Film, Music } from 'lucide-react'
+import { useState } from 'react'
+import { Upload, File, X, CheckCircle, AlertCircle, Loader2, Image, FileText, Film, Music, Pause, Play, RotateCcw } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { formatFileSize } from '@oxog/filekit'
+import { useUploader, useDropZone, ImagePreview } from '@oxog/filekit/react'
 import { useTheme } from '../context/ThemeContext'
+import { DEMO_ENDPOINT, installDemoServer } from '../lib/demoServer'
 import clsx from 'clsx'
 
-interface FileItem {
-  id: string
-  file: File
-  name: string
-  size: number
-  type: string
-  progress: number
-  status: 'pending' | 'uploading' | 'completed' | 'error'
-  preview?: string
-}
-
-function formatFileSize(bytes: number): string {
-  if (bytes === 0) return '0 B'
-  const k = 1024
-  const sizes = ['B', 'KB', 'MB', 'GB']
-  const i = Math.floor(Math.log(bytes) / Math.log(k))
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
+export interface LivePlaygroundConfig {
+  /** Max file size in bytes */
+  maxFileSize?: number
+  /** Accepted types (allowedTypes); empty or undefined = all */
+  allowedTypes?: string[]
+  chunked?: boolean
+  autoUpload?: boolean
 }
 
 function getFileIcon(type: string) {
@@ -31,100 +24,54 @@ function getFileIcon(type: string) {
   return File
 }
 
-export function LivePlayground() {
+/**
+ * Live demo built on the real @oxog/filekit uploader (useUploader + useDropZone).
+ * Requests go to an in-page demo endpoint (see lib/demoServer), so files never
+ * leave the browser.
+ */
+export function LivePlayground({ config = {} }: { config?: LivePlaygroundConfig }) {
+  installDemoServer()
+
   const { theme } = useTheme()
-  const [files, setFiles] = useState<FileItem[]>([])
-  const [isDragActive, setIsDragActive] = useState(false)
-  const [isUploading, setIsUploading] = useState(false)
+  const [rejected, setRejected] = useState<string[]>([])
+  const allowedTypes = config.allowedTypes && config.allowedTypes.length > 0 ? config.allowedTypes : undefined
 
-  const createFileItem = (file: File): FileItem => {
-    const item: FileItem = {
-      id: Math.random().toString(36).slice(2),
-      file,
-      name: file.name,
-      size: file.size,
-      type: file.type,
-      progress: 0,
-      status: 'pending',
-    }
+  const {
+    files,
+    addFiles,
+    removeFile,
+    removeAll,
+    uploadAll,
+    pause,
+    resume,
+    retry,
+    isUploading,
+  } = useUploader({
+    endpoint: DEMO_ENDPOINT,
+    maxFileSize: config.maxFileSize,
+    allowedTypes,
+    chunked: config.chunked ?? false,
+    chunkSize: 1024 * 1024,
+    parallelChunks: 3,
+    autoUpload: config.autoUpload ?? false,
+    onReject: (file, error) => {
+      setRejected((prev) => [...prev.slice(-2), `${file.name}: ${error.message}`])
+    },
+  })
 
-    // Generate preview for images
-    if (file.type.startsWith('image/')) {
-      const reader = new FileReader()
-      reader.onload = (e) => {
-        setFiles(prev => prev.map(f =>
-          f.id === item.id ? { ...f, preview: e.target?.result as string } : f
-        ))
-      }
-      reader.readAsDataURL(file)
-    }
+  const { getRootProps, getInputProps, isDragActive, isDragReject } = useDropZone({
+    allowedTypes,
+    multiple: true,
+    onFilesSelected: (selected) => {
+      setRejected([])
+      addFiles(selected)
+    },
+  })
 
-    return item
+  const clearAll = () => {
+    removeAll()
+    setRejected([])
   }
-
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault()
-    setIsDragActive(false)
-
-    const droppedFiles = Array.from(e.dataTransfer.files)
-    const newItems = droppedFiles.map(createFileItem)
-    setFiles(prev => [...prev, ...newItems])
-  }, [])
-
-  const handleDragOver = useCallback((e: React.DragEvent) => {
-    e.preventDefault()
-    setIsDragActive(true)
-  }, [])
-
-  const handleDragLeave = useCallback((e: React.DragEvent) => {
-    e.preventDefault()
-    setIsDragActive(false)
-  }, [])
-
-  const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const selectedFiles = e.target.files
-    if (selectedFiles) {
-      const newItems = Array.from(selectedFiles).map(createFileItem)
-      setFiles(prev => [...prev, ...newItems])
-    }
-    e.target.value = ''
-  }, [])
-
-  const removeFile = useCallback((id: string) => {
-    setFiles(prev => prev.filter(f => f.id !== id))
-  }, [])
-
-  const simulateUpload = useCallback(async () => {
-    setIsUploading(true)
-
-    for (const file of files) {
-      if (file.status !== 'pending') continue
-
-      setFiles(prev => prev.map(f =>
-        f.id === file.id ? { ...f, status: 'uploading' } : f
-      ))
-
-      // Simulate upload progress
-      for (let progress = 0; progress <= 100; progress += 10) {
-        await new Promise(resolve => setTimeout(resolve, 100))
-        setFiles(prev => prev.map(f =>
-          f.id === file.id ? { ...f, progress } : f
-        ))
-      }
-
-      // Random success/failure
-      const success = Math.random() > 0.1
-      setFiles(prev => prev.map(f =>
-        f.id === file.id ? { ...f, status: success ? 'completed' : 'error', progress: 100 } : f
-      ))
-    }
-
-    setIsUploading(false)
-  }, [files])
-
-  const clearAll = useCallback(() => {
-    setFiles([])
-  }, [])
 
   const pendingCount = files.filter(f => f.status === 'pending').length
   const completedCount = files.filter(f => f.status === 'completed').length
@@ -158,7 +105,7 @@ export function LivePlayground() {
               'text-sm',
               theme === 'dark' ? 'text-zinc-400' : 'text-zinc-500'
             )}>
-              Try FileKit right in your browser
+              Real FileKit uploader, in-page demo endpoint (files stay in your browser)
             </p>
           </div>
         </div>
@@ -189,24 +136,19 @@ export function LivePlayground() {
       {/* Drop Zone */}
       <div className="p-6">
         <div
-          onDrop={handleDrop}
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
+          {...getRootProps()}
           className={clsx(
             'relative border-2 border-dashed rounded-xl p-8 text-center transition-all cursor-pointer',
-            isDragActive
+            isDragReject
+              ? 'border-red-500 bg-red-500/5'
+              : isDragActive
               ? 'border-violet-500 bg-violet-500/5'
               : theme === 'dark'
                 ? 'border-zinc-700 hover:border-zinc-600'
                 : 'border-zinc-300 hover:border-zinc-400'
           )}
         >
-          <input
-            type="file"
-            multiple
-            onChange={handleFileSelect}
-            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-          />
+          <input {...getInputProps()} />
 
           <motion.div
             animate={{ scale: isDragActive ? 1.05 : 1 }}
@@ -246,6 +188,14 @@ export function LivePlayground() {
           </motion.div>
         </div>
 
+        {rejected.length > 0 && (
+          <ul className="mt-4 space-y-1 text-sm text-red-500">
+            {rejected.map((message, i) => (
+              <li key={i}>{message}</li>
+            ))}
+          </ul>
+        )}
+
         {/* File List */}
         <AnimatePresence>
           {files.length > 0 && (
@@ -276,18 +226,20 @@ export function LivePlayground() {
                       'w-12 h-12 rounded-lg overflow-hidden flex items-center justify-center shrink-0',
                       theme === 'dark' ? 'bg-zinc-700' : 'bg-zinc-200'
                     )}>
-                      {file.preview ? (
-                        <img
-                          src={file.preview}
-                          alt={file.name}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <FileIcon className={clsx(
-                          'w-6 h-6',
-                          theme === 'dark' ? 'text-zinc-400' : 'text-zinc-500'
-                        )} />
-                      )}
+                      <ImagePreview
+                        file={file.file}
+                        maxWidth={96}
+                        maxHeight={96}
+                        alt={file.name}
+                        className="w-full h-full object-cover"
+                        loading={<Loader2 className="w-5 h-5 text-zinc-400 animate-spin" />}
+                        fallback={
+                          <FileIcon className={clsx(
+                            'w-6 h-6',
+                            theme === 'dark' ? 'text-zinc-400' : 'text-zinc-500'
+                          )} />
+                        }
+                      />
                     </div>
 
                     {/* File Info */}
@@ -303,10 +255,19 @@ export function LivePlayground() {
                         theme === 'dark' ? 'text-zinc-400' : 'text-zinc-500'
                       )}>
                         {formatFileSize(file.size)}
+                        {file.totalChunks !== undefined && file.status !== 'pending' && (
+                          <> &middot; chunk {file.currentChunk ?? 0}/{file.totalChunks}</>
+                        )}
+                        {(file.status === 'uploading' || file.status === 'paused') && <> &middot; {file.progress}%</>}
+                        {file.status === 'paused' && <> &middot; paused</>}
+                        {file.status === 'cancelled' && <> &middot; cancelled</>}
                       </p>
+                      {file.error && (
+                        <p className="text-sm text-red-500 truncate">{file.error.message}</p>
+                      )}
 
                       {/* Progress Bar */}
-                      {(file.status === 'uploading' || file.status === 'completed') && (
+                      {(file.status === 'uploading' || file.status === 'paused' || file.status === 'completed') && (
                         <div className={clsx(
                           'mt-2 h-1.5 rounded-full overflow-hidden',
                           theme === 'dark' ? 'bg-zinc-700' : 'bg-zinc-200'
@@ -336,7 +297,22 @@ export function LivePlayground() {
                         </span>
                       )}
                       {file.status === 'uploading' && (
-                        <Loader2 className="w-5 h-5 text-violet-500 animate-spin" />
+                        <button
+                          onClick={() => pause(file.id)}
+                          title="Pause"
+                          className="p-1 rounded-lg text-violet-500 hover:bg-violet-500/10"
+                        >
+                          <Pause className="w-5 h-5" />
+                        </button>
+                      )}
+                      {file.status === 'paused' && (
+                        <button
+                          onClick={() => resume(file.id)}
+                          title="Resume"
+                          className="p-1 rounded-lg text-violet-500 hover:bg-violet-500/10"
+                        >
+                          <Play className="w-5 h-5" />
+                        </button>
                       )}
                       {file.status === 'completed' && (
                         <CheckCircle className="w-5 h-5 text-green-500" />
@@ -344,11 +320,21 @@ export function LivePlayground() {
                       {file.status === 'error' && (
                         <AlertCircle className="w-5 h-5 text-red-500" />
                       )}
+                      {(file.status === 'error' || file.status === 'cancelled') && (
+                        <button
+                          onClick={() => retry(file.id)}
+                          title="Retry"
+                          className="p-1 rounded-lg text-zinc-400 hover:text-violet-500"
+                        >
+                          <RotateCcw className="w-5 h-5" />
+                        </button>
+                      )}
                     </div>
 
                     {/* Remove Button */}
                     <button
                       onClick={() => removeFile(file.id)}
+                      title="Remove"
                       className={clsx(
                         'p-1.5 rounded-lg transition-colors shrink-0',
                         theme === 'dark'
@@ -367,7 +353,7 @@ export function LivePlayground() {
                 <motion.button
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
-                  onClick={simulateUpload}
+                  onClick={() => void uploadAll()}
                   disabled={isUploading}
                   className={clsx(
                     'w-full py-3 rounded-xl font-medium transition-colors flex items-center justify-center gap-2',
