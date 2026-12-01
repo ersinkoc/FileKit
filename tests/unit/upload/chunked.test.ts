@@ -98,13 +98,13 @@ describe('createChunks', () => {
 })
 
 describe('uploadChunked', () => {
-  let mockFetch: ReturnType<typeof vi.fn<unknown[], Promise<Response>>>
+  let mockFetch: ReturnType<typeof vi.fn<(...args: unknown[]) => Promise<Response>>>
 
   beforeEach(() => {
     mockFetch = vi.fn(() =>
       Promise.resolve(new Response(JSON.stringify({ success: true }), { status: 200 }))
     )
-    globalThis.fetch = mockFetch as unknown as typeof fetch
+    globalThis.fetch = mockFetch
   })
 
   afterEach(() => {

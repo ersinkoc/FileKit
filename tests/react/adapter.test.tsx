@@ -231,6 +231,23 @@ describe('useUploader', () => {
     expect(first).not.toHaveBeenCalled()
     expect(second).toHaveBeenCalledTimes(1)
   })
+
+  it('removes files and queries them by status', () => {
+    const { result } = renderHook(() => useUploader({ endpoint: '/up' }))
+
+    let ids: string[] = []
+    act(() => {
+      ids = result.current.addFiles([textFile('a', 'a.txt'), textFile('b', 'b.txt'), textFile('c', 'c.txt')]).map((f) => f.id)
+    })
+    expect(result.current.getFilesByStatus('pending')).toHaveLength(3)
+
+    act(() => result.current.removeFile(ids[0] as string))
+    expect(result.current.files.map((f) => f.id)).toEqual(ids.slice(1))
+
+    act(() => result.current.removeAll())
+    expect(result.current.files).toHaveLength(0)
+    expect(result.current.getFilesByStatus('pending')).toHaveLength(0)
+  })
 })
 
 describe('useFileSelect', () => {
@@ -261,7 +278,7 @@ describe('useImagePreview / ImagePreview', () => {
 
   it('clears a previous preview when switching to a non-image', async () => {
     const { result, rerender } = renderHook(({ file }) => useImagePreview(file), {
-      initialProps: { file: image() as File | null },
+      initialProps: { file: image() },
     })
     await act(async () => {
       await sleep(10)

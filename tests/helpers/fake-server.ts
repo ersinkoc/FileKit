@@ -46,7 +46,8 @@ export function installFakeServer(options: FakeServerOptions = {}) {
       req.chunkIndex = Number(body.get('chunkIndex'))
       const offset = body.get('chunkOffset')
       if (offset !== null) req.chunkOffset = Number(offset)
-      req.fileId = String(body.get('fileId'))
+      const fileId = body.get('fileId') as string | null
+      req.fileId = String(fileId)
       for (const [key, value] of body.entries()) {
         if (typeof value !== 'string') {
           req.field = key
@@ -86,7 +87,7 @@ export function installFakeServer(options: FakeServerOptions = {}) {
     return new Response(text, { status })
   })
 
-  globalThis.fetch = fetchMock as unknown as typeof fetch
+  globalThis.fetch = fetchMock
 
   return {
     requests,

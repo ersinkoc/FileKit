@@ -128,7 +128,7 @@ describe('single-request (XHR) uploads', () => {
         super()
         instances.push(this)
       }
-    } as typeof XMLHttpRequest
+    }
     try {
       const uploader = createUploader({ endpoint: '/up' })
       const item = uploader.addFile(textFile('abc'))

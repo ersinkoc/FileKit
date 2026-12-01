@@ -210,6 +210,12 @@ class MockXMLHttpRequest {
 
 globalThis.XMLHttpRequest = MockXMLHttpRequest as unknown as typeof XMLHttpRequest
 
+// No real network: happy-dom resolves relative URLs against http://localhost:3000 and
+// would open real connections. Tests that need responses install their own fetch
+// (see tests/helpers/fake-server.ts); everything else sees an unreachable server.
+globalThis.fetch = (_input: RequestInfo | URL, _init?: RequestInit) =>
+  Promise.reject(new TypeError('Failed to fetch'))
+
 // Mock Canvas
 const mockCanvasContext = {
   drawImage: vi.fn(),

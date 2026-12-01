@@ -25,8 +25,12 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: npm
       - run: npm ci
+      # vitest 4 needs Node >= 20; on 18.x only install, build and the package smoke tests run.
       - run: npm run lint
+        if: matrix.node-version != '18.x'
       - run: npm run typecheck
+        if: matrix.node-version != '18.x'
       - run: npm run test:coverage
+        if: matrix.node-version != '18.x'
       - run: npm run build
       - run: npm run test:package
