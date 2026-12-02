@@ -1,7 +1,7 @@
 /**
  * Tests for the React adapter (hooks + components).
  */
-import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   DropZone,
@@ -280,10 +280,8 @@ describe('useImagePreview / ImagePreview', () => {
     const { result, rerender } = renderHook(({ file }) => useImagePreview(file), {
       initialProps: { file: image() },
     })
-    await act(async () => {
-      await sleep(10)
-    })
-    expect(result.current.preview).toMatch(/^data:/)
+    // FileReader finishes on its own schedule (slower under load): wait for the preview
+    await waitFor(() => expect(result.current.preview).toMatch(/^data:/))
 
     rerender({ file: textFile() })
     expect(result.current.preview).toBeNull()
@@ -294,9 +292,7 @@ describe('useImagePreview / ImagePreview', () => {
     const onLoad = vi.fn()
     const file = image()
     const { rerender } = render(<ImagePreview file={file} onLoad={onLoad} />)
-    await act(async () => {
-      await sleep(10)
-    })
+    await waitFor(() => expect(onLoad).toHaveBeenCalled())
     rerender(<ImagePreview file={file} onLoad={onLoad} className="x" />)
     rerender(<ImagePreview file={file} onLoad={onLoad} className="y" />)
 
