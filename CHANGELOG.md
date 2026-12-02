@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-02
+
 ### Fixed
 - Type checks threw a `TypeError` for files whose extension is the name of an
   `Object.prototype` member (`notes.constructor`, `a.__proto__`) and that the browser
