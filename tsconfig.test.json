@@ -3,7 +3,7 @@
   "compilerOptions": {
     "types": ["vitest/globals", "node"]
   },
-  "include": ["src", "tests", "vitest.config.ts", "tsup.config.ts"],
+  "include": ["src", "tests", "vitest.config.ts", "vitest.config.browser.mts", "tsup.config.ts"],
   // Consumer fixtures import the installed package; check-package.mjs checks them
   "exclude": ["tests/package"]
 }

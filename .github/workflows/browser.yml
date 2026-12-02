@@ -1,0 +1,34 @@
+# Repo-owned: real-browser tests (Chromium through Playwright) for what the
+# happy-dom suite in `npm run check` cannot show: files dragged from disk
+# (folders included), the file chooser, image decoding, object URLs and real
+# XMLHttpRequest/fetch uploads against a local server.
+name: Browser tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser

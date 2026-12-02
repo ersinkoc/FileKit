@@ -1,6 +1,7 @@
 import type { CompressOptions } from '../types'
 import { isImage } from '../utils/file'
 import { calculateFitDimensions, getImageDimensions } from './dimensions'
+import { withDefaults } from './options'
 
 const DEFAULT_COMPRESS_OPTIONS: Required<CompressOptions> = {
   maxWidth: 1920,
@@ -18,7 +19,7 @@ export async function compressImage(file: File, options: CompressOptions = {}): 
     throw new Error('File is not an image')
   }
 
-  const opts = { ...DEFAULT_COMPRESS_OPTIONS, ...options }
+  const opts = withDefaults(DEFAULT_COMPRESS_OPTIONS, options)
 
   // Get original dimensions
   const originalDimensions = await getImageDimensions(file)

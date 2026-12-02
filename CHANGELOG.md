@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Real-browser test suite (`npm run test:browser`, `vitest.config.browser.mts`, `tests/browser`;
+  Vitest browser mode with Playwright's Chromium): files dragged from disk onto
+  `createDropZone` and `<DropZone>` (trusted drag events, dropped folders skipped, drag state
+  across child elements, refused drops), the native file chooser behind the drop zones,
+  `<FileInput>` and `useFileSelect`, real image decoding for previews, dimensions and
+  compression with every object URL revoked, `XMLHttpRequest` and chunked `fetch` uploads
+  against a local server (progress, server errors, retries, `Retry-After`, `cancel()`
+  aborting the request in flight, pause/resume, timeouts), and the React adapter under
+  StrictMode. It runs in the `Browser tests` workflow, not in `npm run check`; locally
+  `PW_CHANNEL=chrome npm run test:browser` uses an installed Chrome.
+
+### Fixed
+- Preview and compression options given as `undefined` replaced the defaults instead of
+  falling back to them. `<ImagePreview file={file} />` without `maxWidth`/`maxHeight` drew a
+  0x0 canvas and rendered a broken image (`src="data:,"`, `onLoad` with `NaN` dimensions),
+  and without `type`/`quality` it encoded a full-quality PNG instead of the default JPEG at
+  0.8; `compressImage(file, { type: undefined })` threw a `TypeError`. `createImagePreview`
+  and `compressImage` now ignore `undefined` options.
+
 ## [1.2.2] - 2026-12-02
 
 ### Fixed

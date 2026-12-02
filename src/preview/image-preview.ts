@@ -1,6 +1,7 @@
 import type { ImagePreviewResult, PreviewOptions } from '../types'
 import { isImage } from '../utils/file'
 import { calculateFitDimensions, getImageDimensions } from './dimensions'
+import { withDefaults } from './options'
 
 const DEFAULT_PREVIEW_OPTIONS: Required<PreviewOptions> = {
   maxWidth: 200,
@@ -21,7 +22,7 @@ export async function createImagePreview(
     throw new Error('File is not an image')
   }
 
-  const opts = { ...DEFAULT_PREVIEW_OPTIONS, ...options }
+  const opts = withDefaults(DEFAULT_PREVIEW_OPTIONS, options)
 
   // Get original dimensions
   const originalDimensions = await getImageDimensions(file)

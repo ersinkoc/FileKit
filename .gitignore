@@ -32,3 +32,7 @@ npm-debug.log*
 .cache/
 
 .playwright-mcp/
+
+# Failure screenshots of the browser tests (npm run test:browser)
+tests/browser/__screenshots__/
+.vitest-attachments/
