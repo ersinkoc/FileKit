@@ -58,10 +58,7 @@ export function UploadProgress({
           style={{
             width: `${percentage}%`,
             height: '100%',
-            background:
-              failedFiles > 0
-                ? 'linear-gradient(90deg, #2196f3, #f44336)'
-                : '#2196f3',
+            background: failedFiles > 0 ? 'linear-gradient(90deg, #2196f3, #f44336)' : '#2196f3',
             transition: 'width 0.2s ease',
           }}
         />

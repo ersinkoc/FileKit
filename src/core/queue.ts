@@ -267,27 +267,21 @@ export function createUploadQueue(userConfig: QueueConfig): UploadQueue {
    * Get pending files
    */
   function getPending(): FileItem[] {
-    return pending
-      .map((id) => uploader.getFile(id))
-      .filter((f): f is FileItem => f !== undefined)
+    return pending.map((id) => uploader.getFile(id)).filter((f): f is FileItem => f !== undefined)
   }
 
   /**
    * Get completed files
    */
   function getCompleted(): FileItem[] {
-    return completed
-      .map((id) => uploader.getFile(id))
-      .filter((f): f is FileItem => f !== undefined)
+    return completed.map((id) => uploader.getFile(id)).filter((f): f is FileItem => f !== undefined)
   }
 
   /**
    * Get failed files
    */
   function getFailed(): FileItem[] {
-    return failed
-      .map((id) => uploader.getFile(id))
-      .filter((f): f is FileItem => f !== undefined)
+    return failed.map((id) => uploader.getFile(id)).filter((f): f is FileItem => f !== undefined)
   }
 
   /**
@@ -314,10 +308,7 @@ export function createUploadQueue(userConfig: QueueConfig): UploadQueue {
   /**
    * Subscribe to event
    */
-  function on<E extends QueueEvent>(
-    event: E,
-    handler: QueueEventHandler<E>
-  ): () => void {
+  function on<E extends QueueEvent>(event: E, handler: QueueEventHandler<E>): () => void {
     return emitter.on(event, handler)
   }
 

@@ -1,5 +1,5 @@
-import reactHooks from 'eslint-plugin-react-hooks';
-import { oxogConfig } from './eslint.base.mjs';
+import reactHooks from 'eslint-plugin-react-hooks'
+import { oxogConfig } from './eslint.base.mjs'
 
 export default [
   // tests/package/*.tsx (README examples) are type-checked against the packed archive by
@@ -22,4 +22,4 @@ export default [
       '@typescript-eslint/no-non-null-assertion': 'warn',
     },
   },
-];
+]

@@ -7,12 +7,11 @@ import { describeExtension } from '../utils/file'
  * Patterns follow the HTML `accept` attribute: MIME types (`application/pdf`),
  * wildcards (`image/*`) and extensions (`.pdf`, matched against the file name).
  */
-export function validateFileType(
-  file: File,
-  options: TypeValidationOptions
-): ValidationResult {
+export function validateFileType(file: File, options: TypeValidationOptions): ValidationResult {
   const errors: ValidationResult['errors'] = []
-  const subject = file.type ? `File type "${file.type}"` : `File of unknown type (${describeExtension(file)})`
+  const subject = file.type
+    ? `File type "${file.type}"`
+    : `File of unknown type (${describeExtension(file)})`
 
   // Check blocked types first
   if (options.blocked && options.blocked.length > 0) {

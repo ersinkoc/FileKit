@@ -112,19 +112,13 @@ describe('Uploader Integration', () => {
       })
 
       // Too large
-      expect(() =>
-        uploader.addFile(createMockFile('large.jpg', 'image/jpeg', 5000))
-      ).toThrow()
+      expect(() => uploader.addFile(createMockFile('large.jpg', 'image/jpeg', 5000))).toThrow()
 
       // Wrong type
-      expect(() =>
-        uploader.addFile(createMockFile('doc.pdf', 'application/pdf', 500))
-      ).toThrow()
+      expect(() => uploader.addFile(createMockFile('doc.pdf', 'application/pdf', 500))).toThrow()
 
       // Valid file should work
-      const validFile = uploader.addFile(
-        createMockFile('valid.jpg', 'image/jpeg', 500)
-      )
+      const validFile = uploader.addFile(createMockFile('valid.jpg', 'image/jpeg', 500))
       expect(validFile).toBeDefined()
     })
 
@@ -276,7 +270,8 @@ describe('Uploader Integration', () => {
       globalThis.XMLHttpRequest = CaptureXHR
 
       const uploader = createUploader({
-        endpoint: (file) => `/api/upload/${String((file.metadata['category'] as string | undefined) ?? 'default')}`,
+        endpoint: (file) =>
+          `/api/upload/${String((file.metadata['category'] as string | undefined) ?? 'default')}`,
       })
 
       const item = uploader.addFile(createMockFile('test.txt', 'text/plain'))

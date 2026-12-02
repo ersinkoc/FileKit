@@ -128,7 +128,7 @@ class MockXMLHttpRequest {
     dispatchEvent: (event: string, progressEvent: ProgressEvent) => {
       const listeners = this.uploadListeners[event]
       if (listeners) {
-        listeners.forEach(handler => handler(progressEvent))
+        listeners.forEach((handler) => handler(progressEvent))
       }
     },
     onprogress: null as ((event: ProgressEvent) => void) | null,
@@ -224,7 +224,9 @@ const mockCanvasContext = {
   canvas: { width: 100, height: 100 },
 }
 
-HTMLCanvasElement.prototype.getContext = vi.fn((_type: string) => mockCanvasContext) as unknown as typeof HTMLCanvasElement.prototype.getContext
+HTMLCanvasElement.prototype.getContext = vi.fn(
+  (_type: string) => mockCanvasContext
+) as unknown as typeof HTMLCanvasElement.prototype.getContext
 
 HTMLCanvasElement.prototype.toDataURL = vi.fn(
   (_type?: string, _quality?: number) => 'data:image/jpeg;base64,mock-base64-data'

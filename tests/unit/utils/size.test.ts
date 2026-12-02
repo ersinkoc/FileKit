@@ -1,10 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
-  formatFileSize,
-  parseFileSize,
-  formatSpeed,
-  formatTime,
-} from '../../../src/utils/size'
+import { formatFileSize, parseFileSize, formatSpeed, formatTime } from '../../../src/utils/size'
 
 describe('formatFileSize', () => {
   it('should format bytes correctly', () => {

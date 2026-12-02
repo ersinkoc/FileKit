@@ -5,7 +5,12 @@
 import { act, cleanup, fireEvent, render, renderHook } from '@testing-library/react'
 import { StrictMode, useEffect, useRef } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { FileKitProvider, useDropZone, useFileKitContext, useUploader } from '../../src/adapters/react'
+import {
+  FileKitProvider,
+  useDropZone,
+  useFileKitContext,
+  useUploader,
+} from '../../src/adapters/react'
 import type { Uploader } from '../../src/types'
 
 afterEach(() => {
@@ -13,7 +18,10 @@ afterEach(() => {
 })
 
 const textFile = (name = 'a.txt') => new File(['abc'], name, { type: 'text/plain' })
-const flushMicrotasks = () => act(async () => { await Promise.resolve() })
+const flushMicrotasks = () =>
+  act(async () => {
+    await Promise.resolve()
+  })
 
 describe('StrictMode', () => {
   it('useUploader keeps a file added while mounting', async () => {
@@ -29,7 +37,11 @@ describe('StrictMode', () => {
       }, [addFile])
       return null
     }
-    render(<StrictMode><Upload /></StrictMode>)
+    render(
+      <StrictMode>
+        <Upload />
+      </StrictMode>
+    )
     await flushMicrotasks()
 
     expect(api!.uploader.getFiles()).toHaveLength(1)
@@ -37,12 +49,17 @@ describe('StrictMode', () => {
   })
 
   it('useUploader destroys its uploader only after a real unmount', async () => {
-    const { result, unmount } = renderHook(() => useUploader({ endpoint: '/up', autoUpload: false }), {
-      wrapper: StrictMode,
-    })
+    const { result, unmount } = renderHook(
+      () => useUploader({ endpoint: '/up', autoUpload: false }),
+      {
+        wrapper: StrictMode,
+      }
+    )
     const destroy = vi.spyOn(result.current.uploader, 'destroy')
     await flushMicrotasks()
-    act(() => { result.current.addFile(textFile()) })
+    act(() => {
+      result.current.addFile(textFile())
+    })
     expect(result.current.files).toHaveLength(1)
     expect(destroy).not.toHaveBeenCalled()
 
@@ -57,7 +74,11 @@ describe('StrictMode', () => {
       api = useDropZone({ endpoint: '/up', autoUpload: false })
       return <div data-testid="zone" {...api.getRootProps()} />
     }
-    const view = render(<StrictMode><Zone /></StrictMode>)
+    const view = render(
+      <StrictMode>
+        <Zone />
+      </StrictMode>
+    )
     await flushMicrotasks()
     const destroy = vi.spyOn(api!.uploader, 'destroy')
 
@@ -85,7 +106,9 @@ describe('StrictMode', () => {
     }
     const view = render(
       <StrictMode>
-        <FileKitProvider endpoint="/up" autoUpload={false}><Child /></FileKitProvider>
+        <FileKitProvider endpoint="/up" autoUpload={false}>
+          <Child />
+        </FileKitProvider>
       </StrictMode>
     )
     await flushMicrotasks()

@@ -22,10 +22,7 @@ describe('withRetry', () => {
   })
 
   it('should retry on failure', async () => {
-    const fn = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('fail'))
-      .mockResolvedValue('success')
+    const fn = vi.fn().mockRejectedValueOnce(new Error('fail')).mockResolvedValue('success')
 
     const promise = withRetry(fn, { maxRetries: 3, delay: 100 })
     await vi.runAllTimersAsync()
@@ -111,10 +108,7 @@ describe('withRetry', () => {
   })
 
   it('should use default options', async () => {
-    const fn = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('fail'))
-      .mockResolvedValue('success')
+    const fn = vi.fn().mockRejectedValueOnce(new Error('fail')).mockResolvedValue('success')
 
     const promise = withRetry(fn)
     await vi.runAllTimersAsync()

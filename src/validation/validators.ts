@@ -31,7 +31,11 @@ export function extension(allowed: string[]): Validator {
       const ext = getFileExtension(file)
       const name = file.name.toLowerCase()
 
-      if (!normalizedAllowed.some((allowedExt) => allowedExt === ext || name.endsWith(`.${allowedExt}`))) {
+      if (
+        !normalizedAllowed.some(
+          (allowedExt) => allowedExt === ext || name.endsWith(`.${allowedExt}`)
+        )
+      ) {
         throw new Error(
           `File extension ".${ext}" is not allowed. Allowed: ${normalizedAllowed.map((e) => `.${e}`).join(', ')}`
         )
@@ -73,9 +77,7 @@ export function aspectRatio(options: AspectRatioOptions): Validator {
       }
 
       if (options.max !== undefined && ratio > options.max) {
-        throw new Error(
-          `Image aspect ratio (${ratio.toFixed(2)}) exceeds maximum (${options.max})`
-        )
+        throw new Error(`Image aspect ratio (${ratio.toFixed(2)}) exceeds maximum (${options.max})`)
       }
     },
   }

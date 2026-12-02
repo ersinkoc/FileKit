@@ -8,10 +8,7 @@ export class EventEmitter<TEvents extends Record<string, unknown[]>> {
    * Subscribe to an event
    * Returns an unsubscribe function
    */
-  on<K extends keyof TEvents>(
-    event: K,
-    handler: (...args: TEvents[K]) => void
-  ): () => void {
+  on<K extends keyof TEvents>(event: K, handler: (...args: TEvents[K]) => void): () => void {
     let handlers = this.listeners.get(event)
     if (!handlers) {
       handlers = new Set()
@@ -28,10 +25,7 @@ export class EventEmitter<TEvents extends Record<string, unknown[]>> {
   /**
    * Unsubscribe from an event
    */
-  off<K extends keyof TEvents>(
-    event: K,
-    handler: (...args: TEvents[K]) => void
-  ): void {
+  off<K extends keyof TEvents>(event: K, handler: (...args: TEvents[K]) => void): void {
     const handlers = this.listeners.get(event)
     if (handlers) {
       handlers.delete(handler as (...args: unknown[]) => void)
@@ -57,10 +51,7 @@ export class EventEmitter<TEvents extends Record<string, unknown[]>> {
   /**
    * Subscribe to an event once
    */
-  once<K extends keyof TEvents>(
-    event: K,
-    handler: (...args: TEvents[K]) => void
-  ): () => void {
+  once<K extends keyof TEvents>(event: K, handler: (...args: TEvents[K]) => void): () => void {
     const wrappedHandler = (...args: TEvents[K]) => {
       this.off(event, wrappedHandler)
       handler(...args)

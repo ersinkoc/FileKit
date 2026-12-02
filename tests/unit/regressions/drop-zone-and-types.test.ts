@@ -8,7 +8,10 @@ import { createUploader } from '../../../src/core/uploader'
 import { validateFileType } from '../../../src/validation/type'
 import { getMimeType, matchesAnyFileType, matchesFileType } from '../../../src/utils/mime'
 
-function dragEvent(type: string, init: { files?: File[]; relatedTarget?: EventTarget | null } = {}) {
+function dragEvent(
+  type: string,
+  init: { files?: File[]; relatedTarget?: EventTarget | null } = {}
+) {
   const event = new Event(type, { bubbles: true, cancelable: true }) as DragEvent
   const files = init.files ?? []
   Object.defineProperty(event, 'dataTransfer', {
@@ -155,7 +158,9 @@ describe('accept-attribute type matching', () => {
     expect(getMimeType('constructor')).toBe('application/octet-stream')
     expect(getMimeType('__proto__')).toBe('application/octet-stream')
     expect(matchesFileType(file('notes.constructor'), 'image/*')).toBe(false)
-    expect(validateFileType(file('notes.__proto__'), { blocked: ['application/x-msdownload'] }).valid).toBe(true)
+    expect(
+      validateFileType(file('notes.__proto__'), { blocked: ['application/x-msdownload'] }).valid
+    ).toBe(true)
     const uploader = createUploader({ endpoint: '/up', blockedTypes: ['.exe'], autoUpload: false })
     expect(uploader.addFiles([file('notes.constructor')])).toHaveLength(1)
   })

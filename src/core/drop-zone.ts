@@ -64,10 +64,7 @@ export function limitFiles(fileList: FileList | File[], multiple: boolean | unde
 /**
  * Create a drop zone attached to an element
  */
-export function createDropZone(
-  element: HTMLElement,
-  config: DropZoneConfig
-): DropZone {
+export function createDropZone(element: HTMLElement, config: DropZoneConfig): DropZone {
   const uploader = createUploader(config)
 
   let dragActive = false

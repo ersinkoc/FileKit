@@ -320,10 +320,7 @@ describe('uploadChunked', () => {
 
     await handle.promise
 
-    expect(mockFetch).toHaveBeenCalledWith(
-      '/upload/test-id',
-      expect.anything()
-    )
+    expect(mockFetch).toHaveBeenCalledWith('/upload/test-id', expect.anything())
   })
 
   it('should handle headers function', async () => {

@@ -70,8 +70,10 @@
     "test:package": "node scripts/check-package.mjs",
     "lint": "eslint src tests --max-warnings=0",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
-    "check": "npm run lint && npm run typecheck && npm run test:coverage",
-    "prepublishOnly": "npm run check && npm run build && npm run test:package"
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage",
+    "prepublishOnly": "npm run check && npm run build && npm run test:package",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
@@ -85,6 +87,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
     "happy-dom": "^21.0.4",
+    "prettier": "^3.10.1",
     "publint": "^0.3.25",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",

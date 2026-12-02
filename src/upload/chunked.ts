@@ -137,7 +137,6 @@ function parseRetryAfter(value: string | null): number | undefined {
   return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now())
 }
 
-
 /**
  * Perform a fetch that can be cancelled through `signal` and that honours
  * `config.timeout` (0 = no timeout).

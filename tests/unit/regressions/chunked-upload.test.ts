@@ -168,7 +168,12 @@ describe('chunked upload: pause / resume', () => {
     void uploader.upload(item.id)
     await completed
 
-    expect(server.chunkRequests().map((r) => r.chunkIndex).sort()).toEqual([0, 1, 2, 3])
+    expect(
+      server
+        .chunkRequests()
+        .map((r) => r.chunkIndex)
+        .sort()
+    ).toEqual([0, 1, 2, 3])
   })
 })
 
@@ -218,9 +223,9 @@ describe('chunked upload: resumable state', () => {
     const item = uploader.addFile(textFile('abcdefgh'))
     const base = { fileId: 'x', fileName: 'file.txt', uploadedBytes: 0, metadata: {} }
 
-    expect(() =>
-      uploader.resumeFromState(item.id, { ...base, fileSize: 8, chunks: [] })
-    ).toThrow(/invalid chunk layout/)
+    expect(() => uploader.resumeFromState(item.id, { ...base, fileSize: 8, chunks: [] })).toThrow(
+      /invalid chunk layout/
+    )
     expect(() =>
       uploader.resumeFromState(item.id, { ...base, fileSize: 9, chunks: savedChunks() })
     ).toThrow(/does not match/)
@@ -293,18 +298,26 @@ describe('chunked upload: which failures are retried', () => {
   function stubChunks(answer: (attempt: number) => Response) {
     const times: number[] = []
     const start = Date.now()
-    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
-      if (!(init.body instanceof FormData)) return new Response('{}', { status: 200 })
-      times.push(Date.now() - start)
-      return answer(times.length)
-    }))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: RequestInit) => {
+        if (!(init.body instanceof FormData)) return new Response('{}', { status: 200 })
+        times.push(Date.now() - start)
+        return answer(times.length)
+      })
+    )
     return times
   }
 
   it('does not retry permanent 4xx answers', async () => {
     vi.useFakeTimers()
     const times = stubChunks(() => new Response('too big', { status: 413 }))
-    const uploader = createUploader({ endpoint: '/up', chunked: true, chunkSize: 8, retryChunks: 3 })
+    const uploader = createUploader({
+      endpoint: '/up',
+      chunked: true,
+      chunkSize: 8,
+      retryChunks: 3,
+    })
     const item = uploader.addFile(textFile('abcdefgh'))
     const errors: UploadError[] = []
     uploader.on('error', (_file, error) => errors.push(error))
@@ -347,7 +360,12 @@ describe('chunked upload: which failures are retried', () => {
         ? new Response('slow down', { status: 429, headers: { 'Retry-After': '5' } })
         : new Response('', { status: 200 })
     )
-    const uploader = createUploader({ endpoint: '/up', chunked: true, chunkSize: 8, retryChunks: 3 })
+    const uploader = createUploader({
+      endpoint: '/up',
+      chunked: true,
+      chunkSize: 8,
+      retryChunks: 3,
+    })
     const item = uploader.addFile(textFile('abcdefgh'))
 
     const done = uploader.upload(item.id)

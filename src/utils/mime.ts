@@ -173,10 +173,7 @@ function normalizeMime(type: string): string {
  * When the browser reports no MIME type (common for drag & drop on some
  * platforms), the type is guessed from the file extension.
  */
-export function matchesFileType(
-  file: { name: string; type: string },
-  pattern: string
-): boolean {
+export function matchesFileType(file: { name: string; type: string }, pattern: string): boolean {
   const normalizedPattern = pattern.trim().toLowerCase()
   if (!normalizedPattern) {
     return false

@@ -265,9 +265,9 @@ describe('rejected files are reported', () => {
 
   it('blockedTypes reports the blocked type in the message', () => {
     const uploader = createUploader({ endpoint: '/up', blockedTypes: ['.exe'] })
-    expect(() =>
-      uploader.addFile(new File(['MZ'], 'setup.EXE', { type: '' }))
-    ).toThrow(/blocked type/)
+    expect(() => uploader.addFile(new File(['MZ'], 'setup.EXE', { type: '' }))).toThrow(
+      /blocked type/
+    )
   })
 })
 

@@ -17,10 +17,7 @@ export function createValidator(config: ValidatorConfig) {
   /**
    * Validate a single file
    */
-  async function validate(
-    file: File,
-    existingFiles: FileItem[] = []
-  ): Promise<ValidationResult> {
+  async function validate(file: File, existingFiles: FileItem[] = []): Promise<ValidationResult> {
     const errors: ValidationError[] = []
 
     // Size validation

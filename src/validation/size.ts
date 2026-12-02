@@ -4,10 +4,7 @@ import { formatFileSize } from '../utils/size'
 /**
  * Validate file size against min/max constraints
  */
-export function validateFileSize(
-  file: File,
-  options: SizeValidationOptions
-): ValidationResult {
+export function validateFileSize(file: File, options: SizeValidationOptions): ValidationResult {
   const errors: ValidationResult['errors'] = []
 
   if (options.max !== undefined && file.size > options.max) {

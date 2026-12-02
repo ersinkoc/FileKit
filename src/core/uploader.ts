@@ -482,7 +482,10 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
         const safeTotal = total > 0 && Number.isFinite(total) ? total : 0
         const safeLoaded = Math.min(Math.max(0, loaded || 0), safeTotal)
         // 100% is reserved for a completed upload (server response received)
-        const percentage = Math.max(lastPercentage, Math.min(99, toPercentage(safeLoaded, safeTotal)))
+        const percentage = Math.max(
+          lastPercentage,
+          Math.min(99, toPercentage(safeLoaded, safeTotal))
+        )
         lastPercentage = percentage
         updateFileProgress(file, safeLoaded, percentage)
 
@@ -717,7 +720,7 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
           const uploaded = getUploadedChunkBytes(file.chunks)
           updateFileProgress(file, uploaded, Math.min(99, toPercentage(uploaded, file.size)))
         } else {
-          (file as { chunks?: unknown }).chunks = undefined
+          ;(file as { chunks?: unknown }).chunks = undefined
           updateFileProgress(file, 0, 0)
         }
 
@@ -882,20 +885,14 @@ export function createUploader(userConfig: UploaderConfig): Uploader {
   /**
    * Subscribe to event
    */
-  function on<E extends UploaderEvent>(
-    event: E,
-    handler: UploaderEventHandler<E>
-  ): () => void {
+  function on<E extends UploaderEvent>(event: E, handler: UploaderEventHandler<E>): () => void {
     return emitter.on(event, handler)
   }
 
   /**
    * Unsubscribe from event
    */
-  function off<E extends UploaderEvent>(
-    event: E,
-    handler: UploaderEventHandler<E>
-  ): void {
+  function off<E extends UploaderEvent>(event: E, handler: UploaderEventHandler<E>): void {
     emitter.off(event, handler)
   }
 

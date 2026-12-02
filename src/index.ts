@@ -16,20 +16,8 @@ export { getImageDimensions, calculateFitDimensions } from './preview/dimensions
 export { compressImage } from './preview/compress'
 
 // Utility exports
-export {
-  formatFileSize,
-  parseFileSize,
-  formatSpeed,
-  formatTime,
-} from './utils/size'
-export {
-  isImage,
-  isVideo,
-  isAudio,
-  isPDF,
-  getFileExtension,
-  getFileCategory,
-} from './utils/file'
+export { formatFileSize, parseFileSize, formatSpeed, formatTime } from './utils/size'
+export { isImage, isVideo, isAudio, isPDF, getFileExtension, getFileCategory } from './utils/file'
 export {
   getMimeType,
   getExtensionFromMime,
@@ -37,12 +25,7 @@ export {
   matchesFileType,
   matchesAnyFileType,
 } from './utils/mime'
-export {
-  readAsDataURL,
-  readAsText,
-  readAsArrayBuffer,
-  readAsJSON,
-} from './utils/reader'
+export { readAsDataURL, readAsText, readAsArrayBuffer, readAsJSON } from './utils/reader'
 
 // Error exports
 export {

@@ -317,9 +317,7 @@ export type UploaderEventMap = {
   preview: [file: FileItem]
 }
 
-export type UploaderEventHandler<E extends UploaderEvent> = (
-  ...args: UploaderEventMap[E]
-) => void
+export type UploaderEventHandler<E extends UploaderEvent> = (...args: UploaderEventMap[E]) => void
 
 // ============ UPLOAD STATE ============
 

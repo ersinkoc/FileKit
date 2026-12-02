@@ -62,7 +62,8 @@ export async function withRetry<T>(
 
       // Wait before retrying: the delay asked for (e.g. Retry-After), else exponential backoff
       const requested = opts.retryDelay?.(error, attempt)
-      const wait = requested !== undefined && requested >= 0 ? requested : baseDelay * Math.pow(2, attempt)
+      const wait =
+        requested !== undefined && requested >= 0 ? requested : baseDelay * Math.pow(2, attempt)
       await delay(wait, signal)
     }
   }

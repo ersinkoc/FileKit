@@ -13,10 +13,7 @@ const DEFAULT_COMPRESS_OPTIONS: Required<CompressOptions> = {
  * Compress an image file
  * Returns a new File with reduced dimensions and/or quality
  */
-export async function compressImage(
-  file: File,
-  options: CompressOptions = {}
-): Promise<File> {
+export async function compressImage(file: File, options: CompressOptions = {}): Promise<File> {
   if (!isImage(file)) {
     throw new Error('File is not an image')
   }
@@ -91,11 +88,7 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 /**
  * Convert canvas to blob
  */
-function canvasToBlob(
-  canvas: HTMLCanvasElement,
-  type: string,
-  quality: number
-): Promise<Blob> {
+function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => {

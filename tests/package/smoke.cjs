@@ -14,7 +14,15 @@ function requireReactDomServer() {
     const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
     execFileSync(
       npm,
-      ['install', '--prefer-offline', '--ignore-scripts', '--no-audit', '--no-fund', '--no-package-lock', `react-dom@${React.version}`],
+      [
+        'install',
+        '--prefer-offline',
+        '--ignore-scripts',
+        '--no-audit',
+        '--no-fund',
+        '--no-package-lock',
+        `react-dom@${React.version}`,
+      ],
       { stdio: 'inherit', shell: process.platform === 'win32' }
     )
     return require('react-dom/server')

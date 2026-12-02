@@ -60,7 +60,10 @@ try {
   assert.equal(item.status, 'completed', item.error?.message)
   assert.deepEqual(item.response, { url: '/files/1' })
   assert.deepEqual(
-    received.filter((r) => 'index' in r).map((r) => r.index).sort(),
+    received
+      .filter((r) => 'index' in r)
+      .map((r) => r.index)
+      .sort(),
     [0, 1, 2]
   )
   assert.equal(received.at(-1).merge.totalChunks, 3)

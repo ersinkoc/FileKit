@@ -69,10 +69,7 @@ export function createInvalidTypeError(
  * Create MAX_FILES_EXCEEDED error
  */
 export function createMaxFilesExceededError(maxFiles: number): UploadError {
-  return createUploadError(
-    'MAX_FILES_EXCEEDED',
-    `Maximum number of files (${maxFiles}) exceeded`
-  )
+  return createUploadError('MAX_FILES_EXCEEDED', `Maximum number of files (${maxFiles}) exceeded`)
 }
 
 /**
@@ -83,11 +80,7 @@ export function createInvalidDimensionsError(
   message: string,
   fileItem?: FileItem
 ): UploadError {
-  return createUploadError(
-    'INVALID_DIMENSIONS',
-    `File "${file.name}": ${message}`,
-    fileItem
-  )
+  return createUploadError('INVALID_DIMENSIONS', `File "${file.name}": ${message}`, fileItem)
 }
 
 /**
@@ -110,11 +103,7 @@ export function createValidationFailedError(
  * Create NETWORK_ERROR error
  */
 export function createNetworkError(fileItem?: FileItem): UploadError {
-  return createUploadError(
-    'NETWORK_ERROR',
-    'Network error occurred during upload',
-    fileItem
-  )
+  return createUploadError('NETWORK_ERROR', 'Network error occurred during upload', fileItem)
 }
 
 /**
@@ -166,12 +155,8 @@ export function createChunkFailedError(
 /**
  * Create UNKNOWN error
  */
-export function createUnknownError(
-  originalError: unknown,
-  fileItem?: FileItem
-): UploadError {
-  const message =
-    originalError instanceof Error ? originalError.message : 'Unknown error occurred'
+export function createUnknownError(originalError: unknown, fileItem?: FileItem): UploadError {
+  const message = originalError instanceof Error ? originalError.message : 'Unknown error occurred'
   return createUploadError('UNKNOWN', message, fileItem)
 }
 
@@ -180,9 +165,7 @@ export function createUnknownError(
  */
 export function isUploadError(error: unknown): error is UploadError {
   return (
-    error instanceof Error &&
-    'code' in error &&
-    typeof (error as UploadError).code === 'string'
+    error instanceof Error && 'code' in error && typeof (error as UploadError).code === 'string'
   )
 }
 

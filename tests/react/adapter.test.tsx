@@ -1,7 +1,15 @@
 /**
  * Tests for the React adapter (hooks + components).
  */
-import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   DropZone,
@@ -237,7 +245,9 @@ describe('useUploader', () => {
 
     let ids: string[] = []
     act(() => {
-      ids = result.current.addFiles([textFile('a', 'a.txt'), textFile('b', 'b.txt'), textFile('c', 'c.txt')]).map((f) => f.id)
+      ids = result.current
+        .addFiles([textFile('a', 'a.txt'), textFile('b', 'b.txt'), textFile('c', 'c.txt')])
+        .map((f) => f.id)
     })
     expect(result.current.getFilesByStatus('pending')).toHaveLength(3)
 

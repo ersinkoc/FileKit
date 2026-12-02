@@ -40,7 +40,13 @@ function createMockFileItem(): FileItem {
 describe('createUploadError', () => {
   it('should create error with all properties', () => {
     const fileItem = createMockFileItem()
-    const error = createUploadError('NETWORK_ERROR', 'Connection failed', fileItem, { data: 'test' }, 500)
+    const error = createUploadError(
+      'NETWORK_ERROR',
+      'Connection failed',
+      fileItem,
+      { data: 'test' },
+      500
+    )
 
     expect(error).toBeInstanceOf(Error)
     expect(error.name).toBe('UploadError')

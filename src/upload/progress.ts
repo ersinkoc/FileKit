@@ -10,11 +10,7 @@ export interface ProgressInfo {
 /**
  * Calculate upload progress with speed and remaining time
  */
-export function calculateProgress(
-  loaded: number,
-  total: number,
-  startTime: number
-): ProgressInfo {
+export function calculateProgress(loaded: number, total: number, startTime: number): ProgressInfo {
   const now = Date.now()
   const elapsed = (now - startTime) / 1000 // seconds
 
@@ -38,10 +34,7 @@ export function calculateProgress(
 /**
  * Throttle function to limit progress updates
  */
-export function throttle<T extends (...args: unknown[]) => void>(
-  fn: T,
-  delay: number
-): T {
+export function throttle<T extends (...args: unknown[]) => void>(fn: T, delay: number): T {
   let lastCall = 0
   let timeout: ReturnType<typeof setTimeout> | null = null
   let pendingArgs: Parameters<T> | null = null

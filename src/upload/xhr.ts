@@ -56,8 +56,7 @@ export function uploadWithXHR(
         ? config.transformRequest(formData, file)
         : formData
 
-      const headers =
-        typeof config.headers === 'function' ? config.headers(file) : config.headers
+      const headers = typeof config.headers === 'function' ? config.headers(file) : config.headers
 
       const request = new XMLHttpRequest()
       xhr = request
