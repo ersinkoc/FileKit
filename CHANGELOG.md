@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Type checks threw a `TypeError` for files whose extension is the name of an
+  `Object.prototype` member (`notes.constructor`, `a.__proto__`) and that the browser
+  reports without a MIME type: `addFile` rejected them with `UNKNOWN` even when they
+  were allowed, and `validateFileType` / `createValidator().validate()` threw instead of
+  returning a result. `getMimeType` and `getExtensionFromMime` now only look up their own
+  table entries, so such files are treated as `application/octet-stream`.
+- Dropping a folder on `createDropZone` or `useDropZone` added it as a file: browsers list
+  a dropped folder in `dataTransfer.files` as an unreadable entry, so its upload failed.
+  Folders are now skipped, as documented for `acceptDirectories`.
+- `validators.fileName(pattern)` accepted and rejected the same file name alternately when
+  the pattern had the `g` or `y` flag (`RegExp#test` keeps `lastIndex`). The pattern is now
+  matched from the start every time.
+
 ## [1.2.0] - 2026-12-02
 
 ### Changed

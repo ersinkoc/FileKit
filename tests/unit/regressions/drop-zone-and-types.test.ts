@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createDropZone } from '../../../src/core/drop-zone'
 import { createUploader } from '../../../src/core/uploader'
 import { validateFileType } from '../../../src/validation/type'
-import { matchesAnyFileType, matchesFileType } from '../../../src/utils/mime'
+import { getMimeType, matchesAnyFileType, matchesFileType } from '../../../src/utils/mime'
 
 function dragEvent(type: string, init: { files?: File[]; relatedTarget?: EventTarget | null } = {}) {
   const event = new Event(type, { bubbles: true, cancelable: true }) as DragEvent
@@ -102,6 +102,31 @@ describe('drop zone', () => {
     zone.destroy()
   })
 
+  it('skips dropped folders (listed in dataTransfer.files as unreadable files)', () => {
+    const onDrop = vi.fn()
+    const { zone } = setup({ multiple: false, onDrop })
+    const folder = new File([], 'photos', { type: '' })
+    const photo = new File(['a'], 'a.jpg', { type: 'image/jpeg' })
+    const event = new Event('drop', { bubbles: true, cancelable: true }) as DragEvent
+    Object.defineProperty(event, 'dataTransfer', {
+      value: {
+        files: [folder, photo],
+        items: [folder, photo].map((f) => ({
+          kind: 'file',
+          type: f.type,
+          webkitGetAsEntry: () => ({ isDirectory: f === folder, isFile: f !== folder }),
+        })),
+        dropEffect: 'none',
+      },
+    })
+
+    element.dispatchEvent(event)
+
+    expect(zone.uploader.getFiles().map((f) => f.name)).toEqual(['a.jpg'])
+    expect(onDrop.mock.calls[0]?.[0]).toHaveLength(1)
+    zone.destroy()
+  })
+
   it('accepts dragged files with an unknown MIME type (validated on drop)', () => {
     const { zone } = setup({ allowedTypes: ['.pdf'] })
     element.dispatchEvent(dragEvent('dragenter', { files: [new File(['%PDF'], 'a.pdf')] }))
@@ -124,6 +149,15 @@ describe('accept-attribute type matching', () => {
     expect(matchesFileType(file('photo.JPG'), 'image/*')).toBe(true)
     expect(matchesFileType(file('doc.pdf'), 'application/pdf')).toBe(true)
     expect(matchesFileType(file('noext'), 'image/*')).toBe(false)
+  })
+
+  it('treats extensions named like Object.prototype keys as unknown types', () => {
+    expect(getMimeType('constructor')).toBe('application/octet-stream')
+    expect(getMimeType('__proto__')).toBe('application/octet-stream')
+    expect(matchesFileType(file('notes.constructor'), 'image/*')).toBe(false)
+    expect(validateFileType(file('notes.__proto__'), { blocked: ['application/x-msdownload'] }).valid).toBe(true)
+    const uploader = createUploader({ endpoint: '/up', blockedTypes: ['.exe'], autoUpload: false })
+    expect(uploader.addFiles([file('notes.constructor')])).toHaveLength(1)
   })
 
   it('ignores MIME parameters and supports accept strings', () => {

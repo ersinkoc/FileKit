@@ -340,7 +340,7 @@ export interface DropZoneConfig extends UploaderConfig {
   clickable?: boolean
   /**
    * @deprecated Not implemented: directory traversal is not supported and this
-   * option is ignored. Dropped folders are skipped by the browser's `files` list.
+   * option is ignored. Dropped folders are skipped.
    */
   acceptDirectories?: boolean
 

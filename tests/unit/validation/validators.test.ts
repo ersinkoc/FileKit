@@ -40,6 +40,15 @@ describe('fileName validator', () => {
     expect(() => validator.validate(file, [])).toThrow()
   })
 
+  it('gives the same answer every time for a /g pattern', () => {
+    const validator = fileName(/^[a-z]+\.pdf$/g)
+    const file = createMockFile('report.pdf')
+    expect(() => validator.validate(file, [])).not.toThrow()
+    expect(() => validator.validate(file, [])).not.toThrow()
+    expect(() => validator.validate(createMockFile('Bad Name.exe'), [])).toThrow()
+    expect(() => validator.validate(file, [])).not.toThrow()
+  })
+
   it('should have correct name property', () => {
     const validator = fileName(/.*/)
     expect(validator.name).toBe('fileName')

@@ -9,6 +9,8 @@ export function fileName(pattern: RegExp): Validator {
   return {
     name: 'fileName',
     validate: (file: File) => {
+      // A /g or /y pattern keeps lastIndex between test() calls; match from the start every time
+      pattern.lastIndex = 0
       if (!pattern.test(file.name)) {
         throw new Error(`File name "${file.name}" does not match pattern ${pattern}`)
       }

@@ -12,7 +12,7 @@ import {
 } from 'react'
 import type { DropZoneConfig, FileItem, Uploader, UploaderConfig } from '../../../types'
 import { createUploader } from '../../../core/uploader'
-import { isDragAcceptable, limitFiles } from '../../../core/drop-zone'
+import { getDroppedFiles, isDragAcceptable, limitFiles } from '../../../core/drop-zone'
 
 /**
  * Options for useDropZone. `endpoint` is only required when the hook's own
@@ -188,7 +188,7 @@ export function useDropZone(config: UseDropZoneConfig): UseDropZoneResult {
 
       if (!event.dataTransfer) return
 
-      const droppedFiles = event.dataTransfer.files
+      const droppedFiles = getDroppedFiles(event.dataTransfer)
       if (droppedFiles.length > 0) {
         const items = acceptFiles(droppedFiles)
         config.onDrop?.(items, event.nativeEvent)

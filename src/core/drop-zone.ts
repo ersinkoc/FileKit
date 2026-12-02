@@ -35,6 +35,25 @@ export function isDragAcceptable(
 }
 
 /**
+ * Files of a drop, without dropped folders. Browsers list a folder in
+ * `dataTransfer.files` as an unreadable File; only the matching entry of
+ * `dataTransfer.items` tells it apart.
+ */
+export function getDroppedFiles(dataTransfer: DataTransfer): File[] {
+  const files = Array.from(dataTransfer.files)
+  const items = dataTransfer.items as DataTransferItemList | undefined
+  if (!items) return files
+  const fileItems = Array.from(items).filter((item) => item.kind === 'file')
+  // `items` and `files` list the dropped entries in the same order
+  if (fileItems.length !== files.length) return files
+  return files.filter((_, index) => {
+    const item = fileItems[index]
+    const entry = typeof item?.webkitGetAsEntry === 'function' ? item.webkitGetAsEntry() : null
+    return !entry?.isDirectory
+  })
+}
+
+/**
  * Apply the `multiple` option to a list of files
  */
 export function limitFiles(fileList: FileList | File[], multiple: boolean | undefined): File[] {
@@ -186,7 +205,7 @@ export function createDropZone(
       return
     }
 
-    const files = limitFiles(event.dataTransfer.files, config.multiple)
+    const files = limitFiles(getDroppedFiles(event.dataTransfer), config.multiple)
     if (files.length > 0) {
       const items = uploader.addFiles(files)
       config.onDrop?.(items, event)

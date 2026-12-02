@@ -101,14 +101,16 @@ for (const [ext, mime] of Object.entries(extensionToMime)) {
  */
 export function getMimeType(extension: string): string {
   const ext = extension.toLowerCase().replace(/^\./, '')
-  return extensionToMime[ext] ?? 'application/octet-stream'
+  // Own keys only: "constructor" or "__proto__" must not resolve to Object.prototype members
+  return (Object.hasOwn(extensionToMime, ext) && extensionToMime[ext]) || 'application/octet-stream'
 }
 
 /**
  * Get extension for a MIME type
  */
 export function getExtensionFromMime(mime: string): string {
-  return mimeToExtension[mime.toLowerCase()] ?? ''
+  const key = mime.toLowerCase()
+  return (Object.hasOwn(mimeToExtension, key) && mimeToExtension[key]) || ''
 }
 
 /**
