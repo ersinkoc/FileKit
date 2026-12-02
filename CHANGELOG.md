@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.3] - 2026-12-02
+
 ### Added
 - Real-browser test suite (`npm run test:browser`, `vitest.config.browser.mts`, `tests/browser`;
   Vitest browser mode with Playwright's Chromium): files dragged from disk onto
