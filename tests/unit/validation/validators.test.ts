@@ -68,6 +68,13 @@ describe('extension validator', () => {
     expect(() => validator.validate(file, [])).toThrow()
   })
 
+  it('matches multi-part extensions as name suffixes', () => {
+    const validator = extension(['.tar.gz'])
+    expect(() => validator.validate(createMockFile('backup.TAR.GZ'), [])).not.toThrow()
+    expect(() => validator.validate(createMockFile('backup.gz'), [])).toThrow()
+    expect(() => validator.validate(createMockFile('backup.tar.gz.exe'), [])).toThrow()
+  })
+
   it('should be case-insensitive', () => {
     const validator = extension(['txt', 'pdf'])
     const file = createMockFile('document.TXT')

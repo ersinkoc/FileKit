@@ -11,7 +11,7 @@ import type {
 import { EventEmitter } from './events'
 import { mergeConfig, DEFAULT_QUEUE_CONFIG } from './config'
 import { createUploader } from './uploader'
-import { withRetry } from '../upload/retry'
+import { isRetryable, withRetry } from '../upload/retry'
 
 /**
  * Create an upload queue with concurrency control
@@ -111,7 +111,8 @@ export function createUploadQueue(userConfig: QueueConfig): UploadQueue {
         signal: retryController.signal,
         shouldRetry: (error) => {
           const code = (error as Partial<UploadError> | undefined)?.code
-          return !(code && NON_RETRYABLE.has(code))
+          // Same rule as chunk retries: a permanent 4xx answer will not change
+          return !(code && NON_RETRYABLE.has(code)) && isRetryable(error)
         },
       })
 

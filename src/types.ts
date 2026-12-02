@@ -520,6 +520,8 @@ export interface RetryOptions {
   maxRetries: number
   delay: number
   shouldRetry?: (error: unknown, attempt: number) => boolean
+  /** Milliseconds to wait before the next attempt instead of the backoff (`undefined` = backoff) */
+  retryDelay?: (error: unknown, attempt: number) => number | undefined
   /** Abort further attempts (and a pending backoff delay) when this signal aborts */
   signal?: AbortSignal
 }

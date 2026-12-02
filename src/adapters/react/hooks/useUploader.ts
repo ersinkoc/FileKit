@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type {
   FileItem,
   FileStatus,
@@ -7,6 +7,7 @@ import type {
   UploaderConfig,
 } from '../../../types'
 import { createUploader } from '../../../core/uploader'
+import { useOwnedUploader } from './useOwnedUploader'
 
 export interface UseUploaderResult {
   // Files
@@ -57,8 +58,8 @@ export function useUploader(config: UploaderConfig): UseUploaderResult {
   }))
 
   // Create uploader instance
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- created once; the effect below syncs later config
-  const uploader = useMemo(() => createUploader(config), [])
+  // Created once (and destroyed after unmount); the effect below syncs later config
+  const uploader = useOwnedUploader(() => createUploader(config))
 
   // Keep the uploader in sync with the latest props (callbacks, limits, ...)
   useEffect(() => {
@@ -95,7 +96,6 @@ export function useUploader(config: UploaderConfig): UseUploaderResult {
 
     return () => {
       unsubscribers.forEach((unsub) => unsub())
-      uploader.destroy()
     }
   }, [uploader, updateState])
 

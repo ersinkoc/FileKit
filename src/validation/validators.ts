@@ -19,7 +19,8 @@ export function fileName(pattern: RegExp): Validator {
 }
 
 /**
- * Validator that checks file extension against allowed list
+ * Validator that checks file extension against allowed list.
+ * Multi-part extensions (`.tar.gz`) are compared as name suffixes, case-insensitively.
  */
 export function extension(allowed: string[]): Validator {
   const normalizedAllowed = allowed.map((ext) => ext.toLowerCase().replace(/^\./, ''))
@@ -28,8 +29,9 @@ export function extension(allowed: string[]): Validator {
     name: 'extension',
     validate: (file: File) => {
       const ext = getFileExtension(file)
+      const name = file.name.toLowerCase()
 
-      if (!normalizedAllowed.includes(ext)) {
+      if (!normalizedAllowed.some((allowedExt) => allowedExt === ext || name.endsWith(`.${allowedExt}`))) {
         throw new Error(
           `File extension ".${ext}" is not allowed. Allowed: ${normalizedAllowed.map((e) => `.${e}`).join(', ')}`
         )

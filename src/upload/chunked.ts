@@ -14,7 +14,7 @@ import {
   createTimeoutError,
   createUnknownError,
 } from '../errors'
-import { withRetry } from './retry'
+import { isRetryable, withRetry } from './retry'
 
 /**
  * Default chunk size (1MB)
@@ -125,6 +125,19 @@ function resolveUrl(
 
 class RequestTimeoutError extends Error {}
 
+/** Retry-After (ms) sent with a 429/503 chunk response */
+const retryAfterOf = new WeakMap<object, number>()
+
+/** Parse a Retry-After header (delta-seconds or HTTP date) to milliseconds */
+function parseRetryAfter(value: string | null): number | undefined {
+  const text = value?.trim()
+  if (!text) return undefined
+  if (/^\d+$/.test(text)) return Number(text) * 1000
+  const date = Date.parse(text)
+  return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now())
+}
+
+
 /**
  * Perform a fetch that can be cancelled through `signal` and that honours
  * `config.timeout` (0 = no timeout).
@@ -211,7 +224,14 @@ async function uploadChunk(
 
   if (!response.ok) {
     const payload = await readResponse(response).catch(() => undefined)
-    throw createServerError(response.status, payload, file)
+    const error = createServerError(response.status, payload, file)
+    // Readable cross-origin only when the server exposes it (Access-Control-Expose-Headers)
+    const retryAfter =
+      response.status === 429 || response.status === 503
+        ? parseRetryAfter(response.headers.get('Retry-After'))
+        : undefined
+    if (retryAfter !== undefined) retryAfterOf.set(error, retryAfter)
+    throw error
   }
 }
 
@@ -364,10 +384,13 @@ export function uploadChunked(
         maxRetries: retryChunks,
         delay: RETRY_BASE_DELAY,
         signal: controller.signal,
-        shouldRetry: () => {
+        shouldRetry: (error) => {
+          if (aborted || !isRetryable(error)) return false
           chunk.retries++
-          return !aborted
+          return true
         },
+        retryDelay: (error) =>
+          typeof error === 'object' && error !== null ? retryAfterOf.get(error) : undefined,
       })
       if (aborted || settled) return
       chunk.uploaded = true

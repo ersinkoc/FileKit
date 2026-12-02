@@ -2,8 +2,9 @@
  * Regression tests for chunked uploads (zero-byte files, cancel, pause/resume,
  * resumable state, retries, wire format).
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createUploader } from '../../../src/core/uploader'
+import { createUploadQueue } from '../../../src/core/queue'
 import type { UploadError } from '../../../src/types'
 import { installFakeServer, sleep, textFile } from '../../helpers/fake-server'
 
@@ -256,24 +257,107 @@ describe('chunked upload: resumable state', () => {
 
 describe('chunked upload: retry with backoff', () => {
   it('retries a transient failure and stops retrying when cancelled', async () => {
-    server = installFakeServer({ delay: 5, status: () => 503 })
-    const uploader = createUploader({
+    vi.useFakeTimers()
+    try {
+      server = installFakeServer({ delay: 5, status: () => 503 })
+      const uploader = createUploader({
+        endpoint: '/up',
+        chunked: true,
+        chunkSize: 8,
+        retryChunks: 3,
+      })
+      const item = uploader.addFile(textFile('abcdefgh'))
+
+      const done = uploader.upload(item.id)
+      await vi.advanceTimersByTimeAsync(50) // first attempt failed, now waiting for the 1s backoff
+      expect(server.requests).toHaveLength(1)
+      uploader.cancel(item.id)
+      await done
+      await vi.advanceTimersByTimeAsync(10_000) // well past every backoff step
+
+      expect(server.requests).toHaveLength(1)
+      expect(item.status).toBe('cancelled')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('chunked upload: which failures are retried', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  /** Chunk requests get `answer(n)` for the n-th attempt; returns the time of each attempt. */
+  function stubChunks(answer: (attempt: number) => Response) {
+    const times: number[] = []
+    const start = Date.now()
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
+      if (!(init.body instanceof FormData)) return new Response('{}', { status: 200 })
+      times.push(Date.now() - start)
+      return answer(times.length)
+    }))
+    return times
+  }
+
+  it('does not retry permanent 4xx answers', async () => {
+    vi.useFakeTimers()
+    const times = stubChunks(() => new Response('too big', { status: 413 }))
+    const uploader = createUploader({ endpoint: '/up', chunked: true, chunkSize: 8, retryChunks: 3 })
+    const item = uploader.addFile(textFile('abcdefgh'))
+    const errors: UploadError[] = []
+    uploader.on('error', (_file, error) => errors.push(error))
+
+    const done = uploader.upload(item.id)
+    await vi.advanceTimersByTimeAsync(10_000)
+    await done
+
+    expect(times).toEqual([0])
+    expect(errors).toHaveLength(1)
+    expect(errors[0]?.statusCode).toBe(413)
+  })
+
+  it('createUploadQueue does not retry a whole file after a permanent 4xx', async () => {
+    vi.useFakeTimers()
+    const times = stubChunks(() => new Response('forbidden', { status: 403 }))
+    const queue = createUploadQueue({
       endpoint: '/up',
       chunked: true,
       chunkSize: 8,
-      retryChunks: 3,
+      retryChunks: 0,
+      retries: 3,
+      retryDelay: 100,
     })
+    const failures: Array<number | undefined> = []
+    queue.on('fileError', (_file, error) => failures.push(error.statusCode))
+    queue.add(textFile('abcdefgh'))
+    queue.start()
+    await vi.advanceTimersByTimeAsync(5_000)
+    queue.destroy()
+
+    expect(times).toEqual([0])
+    expect(failures).toEqual([403])
+  })
+
+  it('waits for Retry-After on 429 instead of the backoff', async () => {
+    vi.useFakeTimers()
+    const times = stubChunks((attempt) =>
+      attempt === 1
+        ? new Response('slow down', { status: 429, headers: { 'Retry-After': '5' } })
+        : new Response('', { status: 200 })
+    )
+    const uploader = createUploader({ endpoint: '/up', chunked: true, chunkSize: 8, retryChunks: 3 })
     const item = uploader.addFile(textFile('abcdefgh'))
 
     const done = uploader.upload(item.id)
-    await sleep(50) // first attempt failed, now waiting for the 1s backoff
-    expect(server.requests).toHaveLength(1)
-    uploader.cancel(item.id)
+    await vi.advanceTimersByTimeAsync(4_999)
+    expect(times).toEqual([0])
+    await vi.advanceTimersByTimeAsync(1)
     await done
-    await sleep(1100)
 
-    expect(server.requests).toHaveLength(1)
-    expect(item.status).toBe('cancelled')
+    expect(times).toEqual([0, 5_000])
+    expect(item.status).toBe('completed')
   })
 })
 

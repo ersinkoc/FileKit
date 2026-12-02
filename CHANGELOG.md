@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Chunk uploads retried every failed request, including permanent client errors: a
+  `413 Payload Too Large` or `401` was sent `retryChunks` more times with backoff before
+  the error was reported. Only network errors, timeouts, `408`, `429` and `5xx` are
+  retried now. For `429` and `503`, a `Retry-After` header (seconds or HTTP date) sets
+  the wait before the retry; cross-origin it is only readable when the server lists it in
+  `Access-Control-Expose-Headers`, otherwise the exponential backoff is used.
+- `createUploadQueue` retried a whole file (`retries` times) after a permanent client error
+  such as `403` or `413`. It now uses the same rule as chunk retries: only network
+  errors, timeouts, `408`, `429` and `5xx` are retried.
+- `validators.extension(['.tar.gz'])` never matched, because only the last extension
+  (`gz`) was compared. Allowed extensions are now also matched as file-name suffixes,
+  case-insensitively.
+- Under React StrictMode, `useUploader`, `useDropZone` and `FileKitProvider` destroyed
+  their uploader during the mount-time effect re-run and kept using the destroyed
+  instance: files added while mounting were dropped (and the hook state could still
+  list them). The uploader is now destroyed only after a real unmount (one microtask
+  after the cleanup), and a fresh one is created if an effect re-run finds it destroyed.
+
+### Internal
+- The chunk retry/cancel regression test uses fake timers instead of waiting 1.1 s of
+  real time.
+
 ## [1.2.1] - 2026-12-02
 
 ### Fixed

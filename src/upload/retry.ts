@@ -1,4 +1,15 @@
-import type { RetryOptions } from '../types'
+import type { RetryOptions, UploadError } from '../types'
+
+/**
+ * Whether a failed request is worth sending again: network errors, timeouts,
+ * 408, 429 and 5xx are; other 4xx answers (400, 401, 403, 404, 413, 415, 422,
+ * ...) will not change on a retry.
+ */
+export function isRetryable(error: unknown): boolean {
+  const status = (error as Partial<UploadError> | null)?.statusCode
+  if (typeof status !== 'number') return true
+  return status === 408 || status === 429 || status >= 500
+}
 
 /**
  * Default retry options
@@ -49,8 +60,10 @@ export async function withRetry<T>(
         break
       }
 
-      // Wait before retrying
-      await delay(baseDelay * Math.pow(2, attempt), signal) // Exponential backoff
+      // Wait before retrying: the delay asked for (e.g. Retry-After), else exponential backoff
+      const requested = opts.retryDelay?.(error, attempt)
+      const wait = requested !== undefined && requested >= 0 ? requested : baseDelay * Math.pow(2, attempt)
+      await delay(wait, signal)
     }
   }
 

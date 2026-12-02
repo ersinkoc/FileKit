@@ -1,7 +1,6 @@
 import {
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type HTMLAttributes,
@@ -12,6 +11,7 @@ import {
 } from 'react'
 import type { DropZoneConfig, FileItem, Uploader, UploaderConfig } from '../../../types'
 import { createUploader } from '../../../core/uploader'
+import { useOwnedUploader } from './useOwnedUploader'
 import { getDroppedFiles, isDragAcceptable, limitFiles } from '../../../core/drop-zone'
 
 /**
@@ -64,10 +64,9 @@ export function useDropZone(config: UseDropZoneConfig): UseDropZoneResult {
   configRef.current = config
 
   // Create uploader
-  const uploader = useMemo(
-    () => createUploader({ ...config, endpoint: config.endpoint ?? missingEndpoint }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- created once; the effect below syncs later config
-    []
+  // Created once (and destroyed after unmount); the effect below syncs later config
+  const uploader = useOwnedUploader(() =>
+    createUploader({ ...config, endpoint: config.endpoint ?? missingEndpoint })
   )
 
   // Keep the uploader in sync with the latest props (callbacks, limits, ...)
@@ -90,10 +89,10 @@ export function useDropZone(config: UseDropZoneConfig): UseDropZoneResult {
       uploader.on('error', updateFiles),
       uploader.on('progress', updateFiles),
     ]
+    updateFiles()
 
     return () => {
       unsubscribers.forEach((unsub) => unsub())
-      uploader.destroy()
     }
   }, [uploader, updateFiles])
 
