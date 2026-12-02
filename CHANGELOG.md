@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-02
+
 ### Fixed
 - Chunk uploads retried every failed request, including permanent client errors: a
   `413 Payload Too Large` or `401` was sent `retryChunks` more times with backoff before
