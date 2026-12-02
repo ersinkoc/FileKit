@@ -17,7 +17,7 @@ export function FileUpload() {
 
       <FileList files={files} showPreview showProgress />
 
-      <button onClick={uploadAll} disabled={isUploading}>
+      <button onClick={() => void uploadAll()} disabled={isUploading}>
         {isUploading ? `Uploading... ${progress.percentage}%` : 'Upload All'}
       </button>
     </div>

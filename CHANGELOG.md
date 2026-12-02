@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- README examples are now tested (`tests/readme/readme-examples.test.tsx`, with a
+  drift guard): the Quick Start blocks run verbatim against an in-memory transport,
+  the Events and Drop Zone blocks are type-checked from README.md under `strict`,
+  and every imported name is checked against its entry point. The Quick Start
+  examples no longer leave the `uploadAll()` promise floating (`await
+  uploader.uploadAll()`, `onClick={() => void uploadAll()}`).
+
 ## [1.2.3] - 2026-12-02
 
 ### Added

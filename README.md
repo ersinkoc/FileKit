@@ -51,7 +51,7 @@ uploader.on('reject', (file, error) => {
 
 // Add files and upload
 uploader.addFiles(files)
-uploader.uploadAll()
+await uploader.uploadAll()
 ```
 
 `progress` reports 0–99% while bytes are in flight; a file reaches 100% only
@@ -78,7 +78,7 @@ function FileUpload() {
 
       <FileList files={files} showPreview showProgress />
 
-      <button onClick={uploadAll} disabled={isUploading}>
+      <button onClick={() => void uploadAll()} disabled={isUploading}>
         {isUploading ? `Uploading... ${progress.percentage}%` : 'Upload All'}
       </button>
     </div>
