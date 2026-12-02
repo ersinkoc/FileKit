@@ -153,7 +153,7 @@ export default function Home() {
                 'text-sm font-medium',
                 theme === 'dark' ? 'text-violet-300' : 'text-violet-600'
               )}>
-                v1.2.2 released
+                v1.2.3 released
               </span>
             </motion.div>
 
